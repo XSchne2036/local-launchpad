@@ -15,15 +15,16 @@ from .ai import GATEWAY_URL, DEFAULT_MODEL, AIError, _key
 
 load_dotenv()
 
-SUPPORTED_LANGUAGES = ["de", "en", "id"]
+SUPPORTED_LANGUAGES = ["de", "en", "id", "tl"]
 DEFAULT_LANGUAGE = "de"
 
 # ISO-Region (ccTLD-ähnlich) → Sprache
 REGION_TO_LANGUAGE: dict[str, str] = {
     "DE": "de", "AT": "de", "CH": "de", "LI": "de", "LU": "de",
     "ID": "id",
+    "PH": "tl",
     "US": "en", "GB": "en", "IE": "en", "AU": "en", "NZ": "en", "CA": "en",
-    "SG": "en", "MY": "en", "PH": "en", "IN": "en", "ZA": "en",
+    "SG": "en", "MY": "en", "IN": "en", "ZA": "en",
 }
 
 # Heuristik: Schlüsselwörter in Adresse → Region (für Leads ohne expliziten Region-Code)
@@ -32,6 +33,7 @@ ADDRESS_HINTS: list[tuple[str, str]] = [
     ("Österreich", "AT"), ("Austria", "AT"),
     ("Schweiz", "CH"), ("Switzerland", "CH"), ("Suisse", "CH"),
     ("Indonesia", "ID"), ("Bali", "ID"), ("Jakarta", "ID"),
+    ("Philippines", "PH"), ("Manila", "PH"), ("Cebu", "PH"), ("Davao", "PH"),
     ("United Kingdom", "GB"), ("England", "GB"), ("Scotland", "GB"),
     ("United States", "US"), ("USA", "US"),
     ("Australia", "AU"), ("Canada", "CA"), ("Singapore", "SG"),
@@ -94,7 +96,7 @@ TRANSLATE_SCHEMA = {
     },
 }
 
-LANG_NAMES = {"de": "Deutsch", "en": "English", "id": "Bahasa Indonesia"}
+LANG_NAMES = {"de": "Deutsch", "en": "English", "id": "Bahasa Indonesia", "tl": "Tagalog (Filipino)"}
 
 
 def translate_content(
