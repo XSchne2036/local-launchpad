@@ -37,7 +37,7 @@ CONTENT_SCHEMA = {
     "parameters": {
         "type": "object",
         "properties": {
-            "language": {"type": "string", "description": "ISO-Code: de, en, id"},
+            "language": {"type": "string", "description": "ISO-Code: de, en, id, tl"},
             "tagline": {"type": "string", "description": "Kurzer Slogan, max 80 Zeichen"},
             "hero_title": {"type": "string"},
             "hero_subtitle": {"type": "string"},
@@ -93,12 +93,42 @@ def build_lovable_prompt(
     theme = theme or _themes.detect_theme(lead)
     business_type = lead.get("primary_type") or "local business"
     types = ", ".join(lead.get("types", [])) or business_type
-    phone = lead.get("phone") or "nicht bekannt"
+    phone = lead.get("phone") or "hindi alam"
     rating = (
-        f"{lead.get('rating')} Sterne aus {lead.get('rating_count', 0)} Bewertungen"
-        if lead.get("rating") else "nicht bekannt"
+        f"{lead.get('rating')} stars from {lead.get('rating_count', 0)} reviews"
+        if lead.get("rating") else "hindi alam"
     )
-    maps = lead.get("google_maps_uri") or "nicht bekannt"
+    maps = lead.get("google_maps_uri") or "hindi alam"
+
+    # Language-specific prompts
+    if language == "tl":
+        return f"""Lumikha ng isang de-kalidad, responsive One-Page-Website para sa isang lokal na negosyo.
+
+Wika ng Website: Tagalog (Filipino)
+Kumpanya: {lead.get('name')}
+Industriya: {business_type}
+Google Places Uri: {types}
+Adres: {lead.get('address') or 'hindi alam'}
+Telepono: {phone}
+Parangal: {rating}
+Google Maps Link: {maps}
+
+Direksyon sa Disenyo:
+- Industriya/Tema: {theme['name']}
+- Tono: {theme['tone']}
+- Pangunahing Kulay: {theme['primary']}
+- Accent Kulay: {theme['accent']}
+- Istilo: modernong, lokal na mapagkakatiwalaan, malinaw, nakatuon sa conversion
+
+Bumuo ng kompletong landing page na may:
+1. Hero na may malakas na H1, subheadline at call-to-action
+2. Maikling profile / Tungkol sa Amin
+3. 3 hanggang 6 angkop na serbisyo
+4. Mga elemento ng tiwala na may rating, lokal na malapit at malinaw na mga kalamangan
+5. Rehiyon ng kontakta na may telepono, adres at Maps link
+6. Mobile-first layout, magandang SEO metadata, semantikong HTML
+
+Iwasan ang genericong puno ng teksto. Gamitin lamang ang impormasyon na angkop sa industriya at sa lokal na negosyo. Kung ang datos ay nawawala, bumuo ng neutral nang hindi nag-invent."""
 
     return f"""Erstelle eine hochwertige, responsive One-Page-Website für ein lokales Unternehmen.
 
@@ -153,23 +183,46 @@ def generate_content(
     theme = theme or _themes.detect_theme(lead)
     business_type = lead.get("primary_type") or "local business"
 
-    sys_prompt = (
-        f"Du erstellst hochwertige, lokal optimierte Webseiten-Inhalte in der Sprache '{language}'. "
-        f"Die Branche ist '{theme['name']}'. Schreibe im Ton: {theme['tone']}. "
-        f"Sei konkret, vertrauenswürdig, vermeide generische Floskeln. "
-        f"Empfohlene Farbpalette (kann übernommen werden): primary={theme['primary']}, accent={theme['accent']}. "
-        f"Wähle nur dann andere Farben, wenn sie eindeutig besser zum Unternehmen passen."
-    )
-    user_prompt = (
-        f"Erstelle den Inhalt für die Webseite folgenden Unternehmens:\n\n"
-        f"Name: {lead.get('name')}\n"
-        f"Branche: {business_type} (Theme: {theme['name']})\n"
-        f"Adresse: {lead.get('address')}\n"
-        f"Telefon: {lead.get('phone') or 'unbekannt'}\n"
-        f"Google Bewertung: {lead.get('rating')} ({lead.get('rating_count')} Reviews)\n"
-        f"Typen: {', '.join(lead.get('types', []))}\n\n"
-        f"Sprache: {language}. Nutze ausschließlich diese Sprache."
-    )
+    # Language-specific system prompts
+    if language == "tl":
+        sys_prompt = (
+            f"Lumilikha ka ng de-kalidad, lokal na naka-optimize na nilalaman ng website sa wikang Tagalog. "
+            f"Ang industriya ay '{theme['name']}'. Magsulat sa tono: {theme['tone']}. "
+            f"Maging tukoy, mapagkakatiwalaan, iwasan ang generic na frasa. "
+            f"Inirerekomendasyon na kulay palette (maaaring kunin): primary={theme['primary']}, accent={theme['accent']}. "
+            f"Pumili lamang ng ibang kulay kung malinaw na mas mahusay para sa negosyo."
+        )
+    else:
+        sys_prompt = (
+            f"Du erstellst hochwertige, lokal optimierte Webseiten-Inhalte in der Sprache '{language}'. "
+            f"Die Branche ist '{theme['name']}'. Schreibe im Ton: {theme['tone']}. "
+            f"Sei konkret, vertrauenswürdig, vermeide generische Floskeln. "
+            f"Empfohlene Farbpalette (kann übernommen werden): primary={theme['primary']}, accent={theme['accent']}. "
+            f"Wähle nur dann andere Farben, wenn sie eindeutig besser zum Unternehmen passen."
+        )
+
+    if language == "tl":
+        user_prompt = (
+            f"Lumikha ng nilalaman para sa website ng sumusunod na kumpanya:\n\n"
+            f"Pangalan: {lead.get('name')}\n"
+            f"Industriya: {business_type} (Tema: {theme['name']})\n"
+            f"Adres: {lead.get('address')}\n"
+            f"Telepono: {lead.get('phone') or 'hindi alam'}\n"
+            f"Google Rating: {lead.get('rating')} ({lead.get('rating_count')} Reviews)\n"
+            f"Uri: {', '.join(lead.get('types', []))}\n\n"
+            f"Wika: Tagalog (Filipino). Gamitin lamang ang wikang ito."
+        )
+    else:
+        user_prompt = (
+            f"Erstelle den Inhalt für die Webseite folgenden Unternehmens:\n\n"
+            f"Name: {lead.get('name')}\n"
+            f"Branche: {business_type} (Theme: {theme['name']})\n"
+            f"Adresse: {lead.get('address')}\n"
+            f"Telefon: {lead.get('phone') or 'unbekannt'}\n"
+            f"Google Bewertung: {lead.get('rating')} ({lead.get('rating_count')} Reviews)\n"
+            f"Typen: {', '.join(lead.get('types', []))}\n\n"
+            f"Sprache: {language}. Nutze ausschließlich diese Sprache."
+        )
 
     body = {
         "model": model,
