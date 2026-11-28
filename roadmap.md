@@ -14,3 +14,5 @@
 - [ ] Optional: Headless-API in MrErmin Connect zum vollautomatischen Anlegen – wartet auf Entscheidung
 - [x] Alte Admin-Buttons ins Cockpit zurück (Suche, Batch, E-Mail-Batch, E-Mail, Kontakt speichern, Maps) und Popup-Blocker-Fehler bei Lovable-Buttons im Python-Admin behoben
 - [x] Status/Notizen im Cockpit zentral über das Backend speichern (wenn Backend läuft)
+
+- [ ] Python-Laufzeit ablösen: Suche in derselben TypeScript-Anwendung, ein Start, lokale Datenmigration und alle Cockpit-Aktionen erhalten
