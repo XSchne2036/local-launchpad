@@ -1,0 +1,415 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MapPin, Phone, MessageCircle, Rocket, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, Layers, Send, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, requestJson, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
+import { lovableBuildUrl, mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
+
+export const Route = createFileRoute("/admin")({
+  component: CallCenter,
+  head: () => ({
+    meta: [
+      { title: "Akquise-Cockpit — LocalLift" },
+      { name: "description", content: "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." },
+      { property: "og:title", content: "Akquise-Cockpit — LocalLift" },
+      { property: "og:description", content: "Leads anrufen, anschreiben und Webseiten mit Lovable oder MrErmin bauen." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+});
+
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8002";
+
+const DEMO: Lead[] = [
+  { id: "d1", name: "Salon Haarmonie", category: "Friseur", city: "Berlin", address: "Kastanienallee 12, 10435 Berlin, Deutschland", phone: "030 4412345", email: "info@salon-haarmonie.example", google_maps_uri: "https://maps.google.com/?q=Kastanienallee+12+Berlin", rating: 4.8, rating_count: 132, region: "DE" },
+  { id: "d2", name: "Kfz-Meister Huber", category: "Autowerkstatt", city: "Wien", address: "Favoritenstraße 88, 1100 Wien, Österreich", phone: "0664 1234567", rating: 4.6, rating_count: 57, region: "AT" },
+  { id: "d3", name: "Warung Bu Made", category: "Restaurant", city: "Denpasar", address: "Jl. Teuku Umar No. 5, Bali, Indonesia", phone: "0812-3456-7890", rating: 4.7, rating_count: 410, region: "ID" },
+  { id: "d4", name: "Cebu Smile Dental", category: "Zahnarzt", city: "Cebu City", address: "Osmeña Blvd, Cebu City, Philippines", phone: "0917 123 4567", rating: 4.9, rating_count: 88, region: "PH" },
+  { id: "d5", name: "Joe's Plumbing", category: "Handwerker", city: "Austin", address: "512 Congress Ave, Austin, TX, USA", phone: "(512) 555-0142", email: "hello@joesplumbing.example", rating: 4.5, rating_count: 64, region: "US" },
+  { id: "d6", name: "Bondi Barbers", category: "Friseur", city: "Sydney", address: "Hall St 40, Bondi Beach NSW, Australia", phone: "02 9130 1234", rating: 4.7, rating_count: 210, region: "AU" },
+];
+
+const OBJECTIONS: { q: string; a: string }[] = [
+  { q: "Brauchen wir nicht", a: "Verstehe ich. Die meisten Kunden suchen heute zuerst online – ohne Website landen sie beim Mitbewerber. Die Vorschau ist schon fertig und kostet Sie nichts." },
+  { q: "Kein Budget", a: "Die Seite ist komplett kostenlos. Nur wer das kleine Banner entfernen möchte, zahlt einmalig 5 €." },
+  { q: "Keine Zeit", a: "Genau deshalb haben wir sie schon gebaut. Sie müssen sie nur ansehen – ich schicke Ihnen den Link per WhatsApp, dauert 10 Sekunden." },
+  { q: "Genug Aufträge", a: "Super! Dann hilft die Seite, Anfragen zu sortieren – mit Öffnungszeiten und Kontaktformular rufen weniger Leute mit Standardfragen an." },
+];
+
+function CallCenter() {
+  const initial: Workspace = { version: 1, leads: DEMO, calls: {}, dirty: [], searches: [] };
+  const [workspace, setWorkspace] = useState<Workspace>(initial);
+  const workspaceRef = useRef(workspace);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [country, setCountry] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
+  const [q, setQ] = useState("");
+  const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
+  const leads = workspace.leads;
+  const state = workspace.calls;
+
+  const persist = (next: Workspace) => {
+    workspaceRef.current = next;
+    setWorkspace(next);
+    setStorageWarning(!saveWorkspace(localStorage, next));
+  };
+  useEffect(() => {
+    const loaded = loadWorkspace(localStorage, DEMO);
+    workspaceRef.current = loaded;
+    setWorkspace(loaded);
+    const connection = () => setOnline(navigator.onLine);
+    connection();
+    window.addEventListener("online", connection);
+    window.addEventListener("offline", connection);
+    return () => {
+      window.removeEventListener("online", connection);
+      window.removeEventListener("offline", connection);
+    };
+  }, []);
+
+  const update = (id: string, patch: Partial<CallState>) => {
+    const next = updateCall(workspaceRef.current, id, patch);
+    if (id.startsWith("local-") || DEMO.some((l) => l.id === id)) next.dirty = next.dirty.filter((x) => x !== id);
+    persist(next);
+  };
+
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sq, setSq] = useState("");
+  const [sRegion, setSRegion] = useState("DE");
+  const [pages, setPages] = useState(2);
+  const [noWeb, setNoWeb] = useState(true);
+  const [batch, setBatch] = useState<Lead[]>([]);
+
+  const [manual, setManual] = useState(false);
+  const [editing, setEditing] = useState<Lead | null>(null);
+
+  const remove = (lead: Lead) => {
+    if (!confirm(`„${lead.name}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt. Die gespeicherten Daten im Python-Dienst bleiben unverändert.`)) return;
+    persist(deleteLead(workspaceRef.current, lead.id));
+    setBatch((items) => items.filter((l) => l.id !== lead.id));
+    if (activeId === lead.id) setActiveId("");
+    if (editing?.id === lead.id) setEditing(null);
+    setMsg({ text: `${lead.name} aus der lokalen Liste gelöscht.`, ok: true });
+  };
+
+  const saveEdit = (form: HTMLFormElement) => {
+    if (!editing) return;
+    const fields = new FormData(form);
+    const lead: Lead = { ...editing,
+      name: String(fields.get("name") ?? "").trim(), category: String(fields.get("category") ?? "").trim(),
+      city: String(fields.get("city") ?? "").trim(), address: String(fields.get("address") ?? "").trim(),
+      phone: String(fields.get("phone") ?? "").trim() || null, email: String(fields.get("email") ?? "").trim() || null,
+      region: String(fields.get("region") ?? editing.region),
+    };
+    if (!lead.name) return;
+    persist(editLead(workspaceRef.current, lead));
+    setBatch((items) => items.map((l) => l.id === lead.id ? lead : l));
+    setEditing(null);
+    setMsg({ text: `${lead.name} lokal geändert.`, ok: true });
+  };
+  const localRequest = <T,>(path: string, options: RequestInit = {}) =>
+    requestJson<T>(`${BACKEND_URL}${path}`, options, true);
+
+  const readRemote = async () => {
+    const j = await localRequest<{ items?: Record<string, unknown>[]; leads?: Record<string, unknown>[] }>("/leads");
+    const items = j.items ?? j.leads ?? [];
+    const mapped: Lead[] = items.map((l) => ({
+      id: String(l["id"]), name: String(l["name"] ?? ""),
+      category: String(l["primary_type"] ?? "Unternehmen").replace(/_/g, " "),
+      city: String(l["source_query"] ?? "").split(" in ").pop() ?? "",
+      address: String(l["address"] ?? ""), phone: (l["phone"] as string | null) ?? null,
+      email: (l["email"] as string | null) ?? null, rating: (l["rating"] as number | null) ?? null,
+      rating_count: (l["rating_count"] as number | null) ?? null,
+      google_maps_uri: (l["google_maps_uri"] as string | null) ?? null,
+      region: String(l["region_code"] ?? "DE").toUpperCase(),
+    }));
+    const remote: Record<string, CallState> = {};
+    for (const l of items) {
+      const status = STATUSES.find((s) => s.id === l["call_status"])?.id ?? "new";
+      remote[String(l["id"])] = { status, note: String(l["call_note"] ?? "") };
+    }
+    persist(mergeRemote(workspaceRef.current, mapped, remote));
+    return mapped.length;
+  };
+
+  const sync = async () => {
+    setBusy(true);
+    try {
+      for (const id of workspaceRef.current.dirty) {
+        const call = workspaceRef.current.calls[id];
+        if (!call) continue;
+        await localRequest(`/leads/${encodeURIComponent(id)}/call`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ call_status: call.status, call_note: call.note }),
+        });
+        // Edits made while a request was pending must remain queued.
+        if (workspaceRef.current.calls[id] === call) persist({ ...workspaceRef.current, dirty: workspaceRef.current.dirty.filter((x) => x !== id) });
+      }
+      const count = await readRemote();
+      setMsg({ text: `${count} gespeicherte Leads eingelesen. Lokale Änderungen bleiben erhalten.`, ok: true });
+    } catch (error) {
+      setMsg({ text: `${error instanceof Error ? error.message : "Keine Verbindung."} Änderungen bleiben lokal gespeichert; nichts wird automatisch wiederholt.`, ok: false });
+    } finally { setBusy(false); }
+  };
+
+  const runScraper = async (queued?: SearchJob) => {
+    const job = queued ?? { query: sq.trim(), region: sRegion, pages, noWeb };
+    if (!job.query) { setMsg({ text: "Bitte Suchbegriff eingeben, z. B. „Friseur in Berlin“.", ok: false }); return; }
+    persist(queueSearch(workspaceRef.current, job));
+    if (!navigator.onLine) {
+      setMsg({ text: "Offline: Suchauftrag gespeichert. Keine neuen Google-Treffer abgerufen; vorhandene Leads bleiben verfügbar.", ok: false });
+      return;
+    }
+    setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
+    try {
+      const p = new URLSearchParams({ query: job.query, region: job.region, max_pages: String(job.pages), only_without_website: String(job.noWeb), language: (["DE","AT","CH","LI","LU"].includes(job.region) ? "de" : job.region === "ID" ? "id" : "en") });
+      const j = await localRequest<{ total_found?: number; leads_without_website?: number }>(`/scraper/run?${p}`, { method: "POST" });
+      await readRemote();
+      persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
+      setMsg({ text: `${j.total_found ?? 0} gefunden, ${j.leads_without_website ?? 0} ohne Website. Ergebnisse lokal gespeichert.`, ok: true });
+    } catch (error) {
+      setMsg({ text: `${error instanceof Error ? error.message : "Suche nicht ausgeführt."} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.`, ok: false });
+    } finally { setBusy(false); }
+  };
+
+  const addManual = (form: HTMLFormElement) => {
+    const fields = new FormData(form);
+    const lead: Lead = {
+      id: `local-${crypto.randomUUID()}`, name: String(fields.get("name") ?? "").trim(),
+      category: String(fields.get("category") ?? "").trim(), city: String(fields.get("city") ?? "").trim(),
+      address: String(fields.get("address") ?? "").trim(), phone: String(fields.get("phone") ?? "").trim() || null,
+      email: String(fields.get("email") ?? "").trim() || null, region: sRegion,
+    };
+    if (!lead.name) return;
+    persist({ ...workspaceRef.current, leads: [...workspaceRef.current.leads, lead] });
+    setActiveId(lead.id); setManual(false);
+    setMsg({ text: `${lead.name} lokal angelegt.`, ok: true });
+  };
+
+  const startBatch = () => {
+    const next = visible.filter((l) => (state[l.id]?.status ?? "new") === "new").slice(0, 5);
+    if (!next.length) { setMsg({ text: "Keine neuen Leads für einen Batch.", ok: false }); return; }
+    setBatch(next);
+    setMsg({ text: `${next.length} Leads bereit – unten pro Lead auf „Lovable“ oder „MrErmin“ klicken.`, ok: true });
+  };
+
+  const batchMail = async () => {
+    if (!confirm("E-Mail an bis zu 10 Leads mit E-Mail-Adresse senden?")) return;
+    setBusy(true);
+    try {
+      if (!navigator.onLine) throw new Error("Offline: Keine E-Mail versendet. Entwürfe können weiterhin lokal erstellt werden.");
+      const j = await localRequest<{ processed: number; results: { status: string }[] }>("/outreach/send-batch?limit=10", { method: "POST" });
+      const ok = j.results.filter((x) => x.status === "ok").length;
+      setMsg(j.processed === 0
+        ? { text: "Keine passenden Leads: Es braucht eine E-Mail-Adresse und eine fertige Seite.", ok: false }
+        : { text: `${ok} von ${j.processed} E-Mails gesendet.`, ok: ok > 0 });
+    } catch (error) { setMsg({ text: error instanceof Error ? error.message : "Versand nicht bestätigt. Vor einem erneuten Versand den Versandstatus prüfen.", ok: false }); }
+    finally { setBusy(false); }
+  };
+
+  const visible = useMemo(() => leads.filter((l) => {
+    const st = state[l.id]?.status ?? "new";
+    return (country === "all" || l.region === country)
+      && (statusFilter === "all" || st === statusFilter)
+      && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
+  }), [leads, state, country, statusFilter, q]);
+
+  const active = leads.find((l) => l.id === activeId) ?? visible[0];
+  const counts = STATUSES.map((s) => ({ ...s, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length }));
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-card/40 backdrop-blur">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> LocalLift</Link>
+          <h1 className="font-display font-bold text-lg">Akquise-Cockpit</h1>
+          <span className="text-xs text-muted-foreground">{online ? "Lokale Verwaltung" : "Offline · Lokale Verwaltung"}</span>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+        {storageWarning && <p role="alert" className="text-sm text-destructive">Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.</p>}
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> Lokal abgleichen{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
+          <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> Sicherung herunterladen</Button>
+          <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> Lead anlegen</Button>
+          <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} Beispieldaten · {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} gespeicherte Leads</span>
+        </div>
+        {manual && <form onSubmit={(e) => { e.preventDefault(); addManual(e.currentTarget); }} className="space-y-3 border-y border-border py-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {([["name", "Firmenname"], ["category", "Branche"], ["city", "Stadt"], ["address", "Adresse"], ["phone", "Telefon"], ["email", "E-Mail-Adresse"]] as const).map(([key, label]) => <input key={key} name={key} aria-label={label} placeholder={label} required={key === "name"} type={key === "email" ? "email" : "text"} className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm" />)}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">Land: {findCountry(sRegion)?.name}</span><Button type="submit">Lokal speichern</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>Abbrechen</Button></div>
+        </form>}
+        <section className="border-y border-border py-4 space-y-3">
+          <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> Leads finden</div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <input aria-label="Suchbegriff" value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder="z. B. Friseur in Berlin Mitte" className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <select aria-label="Suchland" value={sRegion} onChange={(e) => setSRegion(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name} (+{c.dial})</option>)}
+            </select>
+            <label className="text-sm flex items-center gap-1">Seiten <input aria-label="Seiten" type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
+            <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> nur ohne Website</label>
+            <Button onClick={() => void runScraper()} disabled={busy}>Suchen</Button>
+            <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> Batch: 5 Leads bauen</Button>
+            <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
+          </div>
+          {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
+          {workspace.searches.length > 0 && <ul className="space-y-2">
+            {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
+              <span>Offener Suchauftrag: {job.query} · {job.region}</span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runScraper(job)}><RefreshCw /> Erneut suchen</Button>
+              <Button size="icon" variant="ghost" disabled={busy} title="Suchauftrag entfernen" aria-label="Suchauftrag entfernen" onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
+            </li>)}
+          </ul>}
+          {batch.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {batch.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 truncate font-medium">{l.name}</span>
+                  <a href={lovableBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lovable</a>
+                  <a href={mrerminBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="text-primary underline">MrErmin</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+          {counts.map((c) => (
+            <Button variant="ghost" key={c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
+              className={`h-auto flex-col items-start gap-0 rounded-xl border px-3 py-2 text-left transition ${statusFilter === c.id ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:bg-card"}`}>
+              <div className="text-xs text-muted-foreground">{c.label}</div>
+              <div className="text-xl font-bold">{c.n}</div>
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-3 items-center">
+          <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
+            <Search className="size-4 text-muted-foreground shrink-0" />
+            <input aria-label="Suche" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, Stadt, Branche" className="bg-transparent outline-hidden text-sm w-full" />
+          </label>
+          <select aria-label="Land" value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            <option value="all">Alle Länder</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name} (+{c.dial})</option>)}
+          </select>
+        </div>
+
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_420px] gap-6">
+          <ul className="space-y-2">
+            {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">Keine Leads für diese Auswahl.</li>}
+            {visible.map((l) => {
+              const st = state[l.id]?.status ?? "new";
+              const wa = whatsappUrl(l.phone, l.region);
+              const tel = telUrl(l.phone, l.region);
+              return (
+                <li key={l.id} data-testid={`lead-${l.id}`}
+                  className={`rounded-xl border p-4 transition cursor-pointer ${active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"}`}
+                  onClick={() => setActiveId(l.id)}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>
+                      <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {l.category} · {l.address}</div>
+                      {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
+                    </div>
+                    <span className="text-xs rounded-full border border-border px-2 py-1 shrink-0">{STATUSES.find((s) => s.id === st)?.label}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
+                    {tel ? <a href={tel} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">Keine Nummer</span>}
+                    {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
+                    <a href={lovableBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-gradient-primary text-primary-foreground px-3 py-1.5"><Rocket className="size-4" /> Build with Lovable</a>
+                    <a href={mrerminBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-1.5 hover:bg-primary/10"><Globe className="size-4" /> Build with MrErmin</a>
+                    {l.email && <a href={mailtoUrl(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> E-Mail</a>}
+                    <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> Kontakt speichern</Button>
+                    {l.google_maps_uri && <a href={l.google_maps_uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MapIcon className="size-4" /> Maps</a>}
+                    <Button variant="outline" size="sm" onClick={() => setEditing(editing?.id === l.id ? null : l)}><Pencil /> Ändern</Button>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => remove(l)}><Trash2 /> Löschen</Button>
+                  </div>
+                  {editing?.id === l.id && <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); saveEdit(e.currentTarget); }} className="mt-4 border-t border-border pt-4 space-y-3">
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {([["name", "Firmenname"], ["category", "Branche"], ["city", "Stadt"], ["address", "Adresse"], ["phone", "Telefon"], ["email", "E-Mail-Adresse"]] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-muted-foreground space-y-1 block">{label}<input name={key} defaultValue={editing[key] ?? ""} required={key === "name"} type={key === "email" ? "email" : "text"} className="block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>)}
+                      <label className="text-xs text-muted-foreground space-y-1">Land<select name="region" defaultValue={editing.region} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} (+{c.dial})</option>)}</select></label>
+                    </div>
+                    <div className="flex gap-2"><Button type="submit" size="sm">Änderungen speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Abbrechen</Button></div>
+                  </form>}
+                  <div className="mt-4 grid sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
+                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1">Kundenantwort<textarea aria-label={`Kundenantwort für ${l.name}`} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
+                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> Rückruftermin</span><input aria-label={`Rückruftermin für ${l.name}`} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {active && <Script lead={active} st={state[active.id] ?? { status: "new", note: "" }} onChange={(p) => update(active.id, p)} />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function downloadJson(workspace: Workspace) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" }));
+  a.download = "locallift-sicherung.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function downloadVcard(l: Lead) {
+  const blob = new Blob([vcardText(l)], { type: "text/vcard;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${l.name.replace(/[^\w-]+/g, "_")}.vcf`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void }) {
+  const [obj, setObj] = useState<number | null>(null);
+  const [copyMessage, setCopyMessage] = useState("");
+  const pitch = `Guten Tag, spreche ich mit dem Inhaber von ${lead.name}? Mein Name ist … von LocalLift. ${lead.rating ? `Sie haben auf Google tolle ${lead.rating} Sterne aus ${lead.rating_count} Bewertungen, ` : ""}aber Kunden in ${lead.city} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?`;
+  const waText = `Hallo ${lead.name}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: `;
+  const wa = whatsappUrl(lead.phone, lead.region, waText);
+  return (
+    <aside className="rounded-2xl border border-border bg-card/60 p-5 space-y-4 lg:sticky lg:top-6 self-start">
+      <div>
+        <div className="text-xs text-muted-foreground">Gesprächsleitfaden</div>
+        <h2 className="font-display font-bold text-lg">{lead.name}</h2>
+        <div className="text-sm text-muted-foreground">{displayPhone(lead.phone, lead.region) || "Keine Nummer"}</div>
+      </div>
+      <p className="text-sm leading-relaxed rounded-xl bg-secondary/50 p-3">{pitch}</p>
+      <Button variant="ghost" onClick={async () => {
+        try { await navigator.clipboard.writeText(pitch); setCopyMessage("Kopiert."); }
+        catch { setCopyMessage("Kopieren nicht verfügbar. Text bitte markieren und kopieren."); }
+      }} className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><Copy className="size-3" /> Text kopieren</Button>
+      {copyMessage && <p role="status" className="text-xs text-muted-foreground">{copyMessage}</p>}
+      <div>
+        <div className="text-xs text-muted-foreground mb-2">Einwände</div>
+        <div className="flex flex-wrap gap-2">
+          {OBJECTIONS.map((o, i) => (
+            <Button variant="ghost" key={o.q} onClick={() => setObj(obj === i ? null : i)} className={`text-xs rounded-full border px-3 py-1 ${obj === i ? "border-primary bg-primary/10" : "border-border"}`}>{o.q}</Button>
+          ))}
+        </div>
+        {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{OBJECTIONS[obj]?.a}</p>}
+      </div>
+      <div>
+        <div className="text-xs text-muted-foreground mb-2">Ergebnis</div>
+        <div className="flex flex-wrap gap-2">
+          {STATUSES.map((s) => (
+            <Button variant="ghost" key={s.id} onClick={() => onChange({ status: s.id })} className={`text-xs rounded-lg border px-2.5 py-1 ${st.status === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}>{s.label}</Button>
+          ))}
+        </div>
+      </div>
+      <textarea aria-label="Notiz" value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Notiz: Ansprechpartner, Rückrufzeit …" className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
+      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> Vorschau per WhatsApp senden</a>}
+      {lead.email && <a href={mailtoUrl(lead)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> Follow-up per E-Mail</a>}
+    </aside>
+  );
+}

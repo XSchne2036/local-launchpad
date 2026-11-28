@@ -1,0 +1,123 @@
+import type { Lead } from "./builders";
+
+export const STATUSES = [
+  { id: "new", label: "Neu" }, { id: "no_answer", label: "Nicht erreicht" },
+  { id: "callback", label: "Rückruf" }, { id: "interested", label: "Interesse" },
+  { id: "demo_sent", label: "Demo gesendet" }, { id: "rejected", label: "Absage" },
+  { id: "won", label: "Gewonnen" },
+] as const;
+export type Status = (typeof STATUSES)[number]["id"];
+export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string };
+export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean };
+export type Workspace = {
+  version: 1;
+  leads: Lead[];
+  calls: Record<string, CallState>;
+  dirty: string[];
+  searches: SearchJob[];
+  editedLeads?: string[];
+  deletedLeads?: string[];
+};
+type StorageAccess = Pick<Storage, "getItem" | "setItem">;
+const KEY = "ll-workspace-v1";
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isLead(value: unknown): value is Lead {
+  return record(value) && ["id", "name", "category", "city", "address", "region"].every((key) => typeof value[key] === "string")
+    && (value["phone"] === null || typeof value["phone"] === "string");
+}
+function validCalls(value: unknown): Record<string, CallState> {
+  if (!record(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([id, call]) => {
+    if (!record(call) || typeof call["note"] !== "string") return [];
+    const status = STATUSES.find((s) => s.id === call["status"])?.id;
+    if (!status) return [];
+    return [[id, { status, note: call["note"],
+      ...(typeof call["customerResponse"] === "string" ? { customerResponse: call["customerResponse"] } : {}),
+      ...(typeof call["callbackAt"] === "string" ? { callbackAt: call["callbackAt"] } : {}),
+    }]];
+  }));
+}
+function isSearch(value: unknown): value is SearchJob {
+  return record(value) && typeof value["query"] === "string" && typeof value["region"] === "string"
+    && typeof value["pages"] === "number" && value["pages"] >= 1 && value["pages"] <= 5 && typeof value["noWeb"] === "boolean";
+}
+export function loadWorkspace(storage: StorageAccess, initial: Lead[] = []): Workspace {
+  const empty: Workspace = { version: 1, leads: initial, calls: {}, dirty: [], searches: [] };
+  try {
+    const raw = storage.getItem(KEY);
+    if (!raw) return { ...empty, calls: validCalls(JSON.parse(storage.getItem("ll-callstate") || "{}")) };
+    const value: unknown = JSON.parse(raw);
+    if (!record(value) || value["version"] !== 1) return empty;
+    return {
+      version: 1,
+      leads: Array.isArray(value["leads"]) ? value["leads"].filter(isLead) : initial,
+      calls: validCalls(value["calls"]),
+      dirty: Array.isArray(value["dirty"]) ? value["dirty"].filter((id): id is string => typeof id === "string") : [],
+      searches: Array.isArray(value["searches"]) ? value["searches"].filter(isSearch) : [],
+      editedLeads: Array.isArray(value["editedLeads"]) ? value["editedLeads"].filter((id): id is string => typeof id === "string") : [],
+      deletedLeads: Array.isArray(value["deletedLeads"]) ? value["deletedLeads"].filter((id): id is string => typeof id === "string") : [],
+    };
+  } catch { return empty; }
+}
+export function saveWorkspace(storage: StorageAccess, workspace: Workspace): boolean {
+  try { storage.setItem(KEY, JSON.stringify(workspace)); return true; } catch { return false; }
+}
+export function updateCall(workspace: Workspace, id: string, patch: Partial<CallState>): Workspace {
+  return { ...workspace, calls: { ...workspace.calls, [id]: { ...(workspace.calls[id] ?? { status: "new", note: "" }), ...patch } }, dirty: [...new Set([...workspace.dirty, id])] };
+}
+export function queueSearch(workspace: Workspace, job: SearchJob): Workspace {
+  if (workspace.searches.some((s) => JSON.stringify(s) === JSON.stringify(job))) return workspace;
+  return { ...workspace, searches: [...workspace.searches, job] };
+}
+export function mergeRemote(workspace: Workspace, leads: Lead[], calls: Record<string, CallState>): Workspace {
+  const merged = new Map(workspace.leads.map((l) => [l.id, l]));
+  for (const lead of leads) {
+    if (workspace.deletedLeads?.includes(lead.id) || workspace.editedLeads?.includes(lead.id)) continue;
+    merged.set(lead.id, lead);
+  }
+  const remoteCalls = Object.fromEntries(Object.entries(calls).filter(([id]) => !workspace.deletedLeads?.includes(id)).map(([id, call]) => {
+    const local = workspace.calls[id];
+    return [id, { ...call,
+      ...(local?.customerResponse !== undefined ? { customerResponse: local.customerResponse } : {}),
+      ...(local?.callbackAt !== undefined ? { callbackAt: local.callbackAt } : {}),
+    }];
+  }));
+  const localPending = Object.fromEntries(workspace.dirty.flatMap((id) => {
+    const call = workspace.calls[id];
+    return call ? [[id, call]] : [];
+  }));
+  return { ...workspace, leads: [...merged.values()], calls: { ...workspace.calls, ...remoteCalls, ...localPending } };
+}
+
+export function editLead(workspace: Workspace, lead: Lead): Workspace {
+  return { ...workspace, leads: workspace.leads.map((l) => l.id === lead.id ? lead : l), editedLeads: [...new Set([...(workspace.editedLeads ?? []), lead.id])] };
+}
+export function deleteLead(workspace: Workspace, id: string): Workspace {
+  const calls = { ...workspace.calls };
+  delete calls[id];
+  return { ...workspace, leads: workspace.leads.filter((l) => l.id !== id), calls,
+    dirty: workspace.dirty.filter((x) => x !== id),
+    editedLeads: (workspace.editedLeads ?? []).filter((x) => x !== id),
+    deletedLeads: [...new Set([...(workspace.deletedLeads ?? []), id])],
+  };
+}
+
+// Called only by explicit user actions; no background retries or connectivity probes.
+export async function requestJson<T>(url: string, options: RequestInit = {}, online = true, fetcher: typeof fetch = fetch): Promise<T> {
+  if (!online) throw new Error("Keine Internetverbindung. Lokal gespeicherte Daten bleiben verfügbar.");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetcher(url, { ...options, signal: controller.signal });
+    const data: unknown = await response.json();
+    if (!response.ok) throw new Error(record(data) && typeof data["detail"] === "string" ? data["detail"] : `Anfrage nicht ausgeführt (${response.status}).`);
+    return data as T;
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw new Error("Keine Antwort innerhalb von 15 Sekunden. Lokale Daten bleiben erhalten.");
+    if (error instanceof TypeError) throw new Error("Suchdienst nicht erreichbar. Lokale Daten bleiben erhalten.");
+    throw error;
+  } finally { clearTimeout(timer); }
+}

@@ -70,6 +70,21 @@ def get_lead(lead_id: str) -> dict:
     raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
 
+class CallUpdate(BaseModel):
+    call_status: str | None = None
+    call_note: str | None = None
+
+
+@app.patch("/leads/{lead_id}/call")
+def update_call(lead_id: str, payload: CallUpdate) -> dict:
+    """Callcenter-Status und Notiz zentral speichern (für alle Mitarbeiter sichtbar)."""
+    lead = _find_lead(lead_id)
+    patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+    patch["call_updated_at"] = datetime.now(timezone.utc).isoformat()
+    storage.upsert("leads", {**lead, **patch})
+    return {"status": "ok", "lead_id": lead_id, **patch}
+
+
 def _find_lead(lead_id: str) -> dict:
     for lead in storage.load("leads"):
         if lead.get("id") == lead_id:
@@ -563,33 +578,21 @@ document.getElementById('f').addEventListener('submit', async e => {{
 
 # ---------------- Admin Dashboard ----------------
 
-def _wa_phone(phone: str | None) -> str:
-    """Converts a phone number to a wa.me WhatsApp link (E.164-compatible)."""
+def _wa_phone(phone: str | None, region: str | None = None, lead: dict | None = None) -> str:
+    """wa.me-Link passend zum Suchland (führende 0 -> Ländercode)."""
     import html as _h
+    from . import phone as _phone
     if not phone:
         return "<span style='color:#94a3b8'>–</span>"
-    # Step 1: strip formatting chars and optional trunk zero: +49 (0)30 → +4930
-    stripped = re.sub(r"[\s\-\(\)\/\.]", "", phone)
-    stripped = re.sub(r"(\+\d{1,3})\(0\)", r"\1", stripped)  # remove trunk (0) after CC
-    # Step 2: normalise to pure digits (no leading +)
-    if stripped.startswith("+"):
-        wa_num = stripped[1:]
-    elif stripped.startswith("0049"):
-        wa_num = "49" + stripped[4:]
-    elif stripped.startswith("00"):
-        wa_num = stripped[2:]
-    elif stripped.startswith("0"):
-        wa_num = "49" + stripped[1:]  # assume Germany
-    else:
-        wa_num = stripped
-    # Step 3: allow only digits in the wa.me path
-    wa_num = re.sub(r"\D", "", wa_num)
-    if not wa_num:
-        return f"<span>{_h.escape(phone)}</span>"
-    display = _h.escape(phone)
+    if lead is not None and not region:
+        region = lead.get("region_code") or i18n.detect_region(lead)
+    url = _phone.wa_link(phone, region)
+    disp = _h.escape(_phone.display(phone, region))
+    if not url:
+        return f"<span title='Land unbekannt'>{disp}</span>"
     return (
-        f'<a href="https://wa.me/{wa_num}" target="_blank" rel="noopener" '
-        f'style="color:#25d366;white-space:nowrap;text-decoration:none">📱 {display}</a>'
+        f'<a href="{url}" target="_blank" rel="noopener" '
+        f'style="color:#25d366;white-space:nowrap;text-decoration:none">📱 {disp}</a>'
     )
 
 
@@ -643,7 +646,7 @@ def index() -> HTMLResponse:
         build_url = _html.escape(l["lovable_build_url"], quote=True)
         name_e = _html.escape(l.get("name") or "")
         addr_e = _html.escape(l.get("address") or "")
-        phone_cell = _wa_phone(l.get("phone"))
+        phone_cell = _wa_phone(l.get("phone"), lead=l)
         mail_cell = _mailto_link(l.get("email"), l.get("name") or "")
         vcard_btn = f'<a href="/leads/{l["id"]}/vcard" title="Kontakt speichern" style="text-decoration:none">📇</a>'
         gen_rows += f"""<tr class="build-row">
@@ -689,7 +692,7 @@ def index() -> HTMLResponse:
                     if vcount else '<span style="color:#94a3b8;font-size:.78rem">v1</span>')
         preview_btn = f'<a href="/sites/{s["slug"]}/preview" target="_blank" class="pill">👁 Preview</a>'
         lead_for_site = next((l for l in leads if l.get("id") == s.get("lead_id")), {})
-        phone_cell = _wa_phone(lead_for_site.get("phone"))
+        phone_cell = _wa_phone(lead_for_site.get("phone"), lead=lead_for_site)
         mail_cell = _mailto_link(lead_for_site.get("email"), lead_for_site.get("name") or s.get("slug", ""))
         vcard_btn = (f'<a href="/leads/{s["lead_id"]}/vcard" title="Kontakt speichern" style="text-decoration:none">📇</a>'
                      if s.get("lead_id") else "")
@@ -715,7 +718,7 @@ def index() -> HTMLResponse:
         out_status = (f'<span style="color:#15803d;font-size:.78rem">📧 {last_out["sent_at"][:10]}</span>'
                       if last_out and last_out.get("status") == "sent"
                       else ('<span style="color:#b91c1c;font-size:.78rem">⚠ Fehler</span>' if last_out else ""))
-        phone_cell = _wa_phone(l.get("phone"))
+        phone_cell = _wa_phone(l.get("phone"), lead=l)
         mail_cell = _mailto_link(l.get("email"), l.get("name") or "")
         vcard_btn = f'<a href="/leads/{l["id"]}/vcard" title="Kontakt ins Adressbuch" style="text-decoration:none;font-size:1.1rem">📇</a>'
         website_badge = (f'<span style="font-size:.72rem;background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:4px">hat Website</span> '
@@ -796,7 +799,6 @@ def index() -> HTMLResponse:
 </style></head><body>
 
 <div class="topbar">
-  <img src="http://mrermin.com/logo.png" alt="Logo" onerror="this.style.display='none'">
   <h1>LocalLift – Admin</h1>
   <span class="sub">v0.2 · <a href="/docs" style="color:#a8bfd8">API Docs</a> · <a href="/leads" style="color:#a8bfd8">Leads JSON</a></span>
 </div>
@@ -830,11 +832,28 @@ def index() -> HTMLResponse:
     <label>Region
       <select id="region">
         <option value="">Auto</option>
-        <option value="DE">DE</option>
-        <option value="AT">AT</option>
-        <option value="CH">CH</option>
-        <option value="ID">ID</option>
-        <option value="US">US</option>
+        <option value="DE">DE (+49) Deutschland</option>
+        <option value="AT">AT (+43) Österreich</option>
+        <option value="CH">CH (+41) Schweiz</option>
+        <option value="LI">LI (+423) Liechtenstein</option>
+        <option value="LU">LU (+352) Luxemburg</option>
+        <option value="BE">BE (+32) Belgien</option>
+        <option value="US">US (+1) USA</option>
+        <option value="CA">CA (+1) Kanada</option>
+        <option value="GB">GB (+44) Vereinigtes Königreich</option>
+        <option value="IE">IE (+353) Irland</option>
+        <option value="AU">AU (+61) Australien</option>
+        <option value="NZ">NZ (+64) Neuseeland</option>
+        <option value="ZA">ZA (+27) Südafrika</option>
+        <option value="SG">SG (+65) Singapur</option>
+        <option value="IN">IN (+91) Indien</option>
+        <option value="NG">NG (+234) Nigeria</option>
+        <option value="GH">GH (+233) Ghana</option>
+        <option value="KE">KE (+254) Kenia</option>
+        <option value="JM">JM (+1) Jamaika</option>
+        <option value="MT">MT (+356) Malta</option>
+        <option value="PH">PH (+63) Philippinen</option>
+        <option value="ID">ID (+62) Indonesien</option>
       </select>
     </label>
     <label>Seiten<input id="pages" type="number" min="1" max="5" value="2" style="min-width:65px"></label>
@@ -915,14 +934,16 @@ async function runScraper(){{
 
 async function gen(leadId, force){{
   const lang = document.getElementById('lang').value;
+  const w = window.open('about:blank', '_blank');
   setStatus('Erzeuge Lovable Build-URL…');
   const r = await fetch(`/sites/generate/${{leadId}}?force=${{force}}&language=${{lang}}`, {{method:'POST'}});
   const j = await r.json();
-  if(!r.ok){{ setStatus('❌ '+(j.detail||'Fehler'), 'err'); return; }}
+  if(!r.ok){{ if(w) w.close(); setStatus('❌ '+(j.detail||'Fehler'), 'err'); return; }}
   if(j.build_url){{
     setStatus('✅ Lovable Build-URL bereit – öffne Lovable…', 'ok');
-    window.open(j.build_url, '_blank', 'noopener');
+    if(w) w.location.href = j.build_url; else location.href = j.build_url;
   }} else {{
+    if(w) w.close();
     setStatus('✅ Bereits vorhanden.', 'ok');
   }}
   setTimeout(()=>location.reload(), 1200);
@@ -930,16 +951,18 @@ async function gen(leadId, force){{
 
 async function batchGen(){{
   const lang = document.getElementById('lang').value;
-  setStatus('Erzeuge 5 Batch Build-URLs – alle werden in Lovable geöffnet…');
+  // Tabs synchron im Klick öffnen, sonst blockiert der Browser sie (Popup-Blocker)
+  const tabs = [0,1,2,3,4].map(() => window.open('about:blank', '_blank'));
+  setStatus('Erzeuge 5 Batch Build-URLs…');
   const r = await fetch('/sites/generate-batch?limit=5&language='+lang, {{method:'POST'}});
   const j = await r.json();
-  if(!r.ok){{ setStatus('❌ Fehler', 'err'); return; }}
+  if(!r.ok){{ tabs.forEach(t => t && t.close()); setStatus('❌ Fehler', 'err'); return; }}
   const ok = j.results.filter(x => x.build_url);
+  tabs.forEach((t, i) => {{ if(!t) return; if(ok[i]) t.location.href = ok[i].build_url; else t.close(); }});
   if(ok.length === 0){{ setStatus('ℹ️ Keine neuen Leads ohne Build-URL gefunden.', 'ok'); setTimeout(()=>location.reload(), 1500); return; }}
-  // Open ALL generated URLs (small delay to avoid popup blockers)
-  ok.forEach((x, i) => setTimeout(() => window.open(x.build_url, '_blank', 'noopener'), i * 300));
-  setStatus(`✅ ${{ok.length}}/${{j.processed}} Lovable-Tabs geöffnet`, 'ok');
-  setTimeout(()=>location.reload(), 1500);
+  const blocked = tabs.filter(t => !t).length;
+  setStatus(`✅ ${{ok.length}}/${{j.processed}} Lovable-Tabs geöffnet` + (blocked ? ` – ${{blocked}} vom Browser blockiert, bitte Pop-ups erlauben` : ''), blocked ? 'err' : 'ok');
+  setTimeout(()=>location.reload(), 2500);
 }}
 
 async function translate(slug, langs){{

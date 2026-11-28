@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import heroBg from "@/assets/hero-bg.jpg";
 import {
   MapPin, Sparkles, Globe, ShieldCheck, Rocket, Languages,
@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 const BACKEND_URL =
-  (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8000";
+  (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8002";
 
 const scrollTo = (id: string) => (e: React.MouseEvent) => {
   e.preventDefault();
@@ -23,6 +23,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "LocalLift — Automatische Webseiten für lokale Unternehmen" },
       { property: "og:description", content: "Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI." },
       { property: "og:url", content: "https://webseitenmacher.lovable.app/" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "canonical", href: "https://webseitenmacher.lovable.app/" },
@@ -77,7 +79,7 @@ function Nav() {
           <a href="#languages" onClick={scrollTo("languages")} className="hover:text-foreground transition">Sprachen</a>
         </nav>
         <div className="flex items-center gap-3">
-          <button onClick={openBackend("/")} className="text-sm text-muted-foreground hover:text-foreground transition hidden sm:block">Login</button>
+          <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground transition hidden sm:block">Akquise-Cockpit</Link>
           <button onClick={openBackend("/")} className="bg-gradient-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium shadow-glow hover:scale-105 transition">
             Admin öffnen
           </button>

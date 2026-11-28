@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
@@ -32,7 +33,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
 
@@ -82,8 +83,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "LocalLift — Automatische Webseiten für lokale Unternehmen" },
       { name: "twitter:description", content: "LocalLift findet lokale Unternehmen ohne Website und erstellt automatisch moderne, SEO-optimierte Landingpages mit KI." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b22945b7-0e79-44ff-bddc-624dffa9494d/id-preview-17296b9d--d23aad74-c02f-4579-b0cd-3782843aaca8.lovable.app-1779253782304.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b22945b7-0e79-44ff-bddc-624dffa9494d/id-preview-17296b9d--d23aad74-c02f-4579-b0cd-3782843aaca8.lovable.app-1779253782304.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

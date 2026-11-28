@@ -20,7 +20,8 @@ DEFAULT_LANGUAGE = "de"
 
 # ISO-Region (ccTLD-ähnlich) → Sprache
 REGION_TO_LANGUAGE: dict[str, str] = {
-    "DE": "de", "AT": "de", "CH": "de", "LI": "de", "LU": "de",
+    "DE": "de", "AT": "de", "CH": "de", "LI": "de", "LU": "de", "BE": "de",
+    "NG": "en", "GH": "en", "KE": "en", "JM": "en", "MT": "en",
     "ID": "id",
     "PH": "tl",
     "US": "en", "GB": "en", "IE": "en", "AU": "en", "NZ": "en", "CA": "en",
@@ -37,6 +38,11 @@ ADDRESS_HINTS: list[tuple[str, str]] = [
     ("United Kingdom", "GB"), ("England", "GB"), ("Scotland", "GB"),
     ("United States", "US"), ("USA", "US"),
     ("Australia", "AU"), ("Canada", "CA"), ("Singapore", "SG"),
+    ("Philippines", "PH"), ("Pilipinas", "PH"), ("Manila", "PH"), ("Cebu", "PH"),
+    ("New Zealand", "NZ"), ("Ireland", "IE"), ("South Africa", "ZA"),
+    ("Liechtenstein", "LI"), ("Luxembourg", "LU"), ("Luxemburg", "LU"),
+    ("Belgium", "BE"), ("Belgien", "BE"), ("India", "IN"), ("Nigeria", "NG"),
+    ("Ghana", "GH"), ("Kenya", "KE"), ("Jamaica", "JM"), ("Malta", "MT"),
 ]
 
 

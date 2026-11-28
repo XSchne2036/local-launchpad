@@ -138,7 +138,9 @@ def find_leads(
     Hauptfunktion: sucht, filtert (ohne Website), speichert in data/leads.json.
     """
     raw = search_text(query, language=language, region=region, max_pages=max_pages)
-    normalized = [_normalize(p) for p in raw]
+    from . import phone as _phone
+    region = (region or "").upper() or None
+    normalized = [_phone.enrich(_normalize(p), region) for p in raw]
 
     leads = normalized
     if only_operational:

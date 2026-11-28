@@ -1,0 +1,16 @@
+# Aktuelle Aufgaben
+
+- [x] Vollständigen Admin-Stand aus 8c7390a wiederhergestellt; 13 Tests und Browserprüfung für Eingaben, Ändern, Löschen und Navigation bestanden
+
+- [x] Pro Lead Kundenantwort und Rückruftermin lokal speichern; Ändern und bestätigtes Löschen ergänzt (13 Tests und Offline-Browserprüfung)
+
+- [x] Offline-sichere lokale Lead-Verwaltung, explizite externe Aktionen, gespeicherte Suchaufträge ohne erfundene Treffer
+- [x] Offline-Startvoraussetzungen dokumentieren und lokale Bedienung ohne Netz prüfen (9 Tests und Browserprüfung; kein frischer Laptop-Kompiliertest)
+
+- [x] Akquise-Cockpit für Callcenter unter /admin (Leads, Leitfaden, Einwände, Status, Notizen)
+- [x] Buttons "Build with Lovable" und "Build with MrErmin" je Lead
+- [x] Telefonnummern: führende 0 -> Ländercode des Suchlandes, wa.me nur Ziffern (DACH, englischsprachige Länder, PH, ID) – Frontend und Python-Backend
+- [ ] MrErmin Connect: Onboarding muss die übergebenen Felder (name, description, location, phone …) aus der URL lesen – wartet auf Änderung im Projekt MrErmin Connect
+- [ ] Optional: Headless-API in MrErmin Connect zum vollautomatischen Anlegen – wartet auf Entscheidung
+- [x] Alte Admin-Buttons ins Cockpit zurück (Suche, Batch, E-Mail-Batch, E-Mail, Kontakt speichern, Maps) und Popup-Blocker-Fehler bei Lovable-Buttons im Python-Admin behoben
+- [x] Status/Notizen im Cockpit zentral über das Backend speichern (wenn Backend läuft)
