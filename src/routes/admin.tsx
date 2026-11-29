@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch, unlockPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
+import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { lovableBuildUrl, mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
@@ -44,6 +45,8 @@ function CallCenter() {
   const searchPlaces = useServerFn(runPlacesSearch);
   const unlockSearch = useServerFn(unlockPlacesSearch);
   const syncFile = useServerFn(syncWorkspaceFile);
+  const cooldown = useSearchCooldown();
+  const searchPending = useRef(false);
   const importInput = useRef<HTMLInputElement>(null);
   const [searchLocked, setSearchLocked] = useState(false);
   const [mailBatch, setMailBatch] = useState<Lead[]>([]);
@@ -138,15 +141,19 @@ function CallCenter() {
   };
 
   const runScraper = async (queued?: SearchJob) => {
+    if (searchPending.current) return;
     const job = queued ?? { query: sq.trim(), region: sRegion, pages, noWeb };
     if (!job.query) { setMsg({ text: "Bitte Suchbegriff eingeben, z. B. „Friseur in Berlin“.", ok: false }); return; }
-    persist(queueSearch(workspaceRef.current, job));
     if (!navigator.onLine) {
+      persist(queueSearch(workspaceRef.current, job));
       setMsg({ text: "Offline: Suchauftrag gespeichert. Keine neuen Google-Treffer abgerufen; vorhandene Leads bleiben verfügbar.", ok: false });
       return;
     }
-    setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
+    searchPending.current = true;
     try {
+      if (!await cooldown.acquire()) return;
+      persist(queueSearch(workspaceRef.current, job));
+      setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
       const result = await searchPlaces({ data: job });
       if (!result.ok) {
         setSearchLocked(result.code === "locked");
@@ -157,7 +164,7 @@ function CallCenter() {
       setMsg({ text: `${result.total} gefunden, ${result.leads.length} passende Leads. Ergebnisse lokal gespeichert.`, ok: true });
     } catch (error) {
       setMsg({ text: `${error instanceof Error ? error.message : "Suche nicht ausgeführt."} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.`, ok: false });
-    } finally { setBusy(false); }
+    } finally { searchPending.current = false; setBusy(false); }
   };
 
   const addManual = (form: HTMLFormElement) => {
@@ -241,7 +248,7 @@ function CallCenter() {
             </select>
             <label className="text-sm flex items-center gap-1">Seiten <input aria-label="Seiten" type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
             <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> nur ohne Website</label>
-            <Button onClick={() => void runScraper()} disabled={busy}>Suchen</Button>
+            <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? "Bitte warten…" : online && cooldown.seconds > 0 ? `Suchen in ${cooldown.seconds}s` : "Suchen"}</Button>
             <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> Batch: 5 Leads bauen</Button>
             <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
           </div>
@@ -257,7 +264,7 @@ function CallCenter() {
           {workspace.searches.length > 0 && <ul className="space-y-2">
             {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
               <span>Offener Suchauftrag: {job.query} · {job.region}</span>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runScraper(job)}><RefreshCw /> Erneut suchen</Button>
+              <Button size="sm" variant="outline" disabled={busy || (online && cooldown.seconds > 0)} onClick={() => void runScraper(job)}><RefreshCw /> Erneut suchen</Button>
               <Button size="icon" variant="ghost" disabled={busy} title="Suchauftrag entfernen" aria-label="Suchauftrag entfernen" onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
             </li>)}
           </ul>}

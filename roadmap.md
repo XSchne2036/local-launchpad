@@ -16,6 +16,7 @@
 - [x] Status/Notizen im Cockpit zentral über das Backend speichern (wenn Backend läuft)
 
 - [x] Python-Laufzeit entfernt; gleicher Start und gleiches Cockpit, TypeScript-Suche, lokale JSON-Sicherung und Alt-Lead-Import; 26 Tests und Browserprüfung bestanden
-- [ ] Vorschau-Suche freischalten: Google verbunden; wartet auf LOCALLIFT_ADMIN_PASSWORD (sichere Eingabe wurde übersprungen), Google-Liveprüfung durch Nutzer
+- [ ] Suchpasswort ersetzen und verlässlichen gemeinsamen Suchschutz festlegen: wartet auf Entscheidung zu Google-Anmeldung oder vorerst Passwort; Cooldowns allein garantieren kein Gratis-Kontingent. Google-Liveprüfung durch Nutzer erforderlich.
+- [x] 15 Sekunden Anfangs-Cooldown und Suchpause browserseitig eingebaut; tabübergreifende Sperre, Enter/erneute Suche, Neuladen und Offline-Suchaufträge geprüft (17 Tests und Browserprüfung, keine Google-Abfrage).
 - [ ] Automatischen E-Mail-Versand ersetzen: aktuell nur Mail-Client-Entwürfe; wartet auf Auswahl/Konfiguration eines Worker-kompatiblen Versanddienstes
 - [ ] Frühere Site-/Claim-/Versions-/Übersetzungs-/Tunnel-Sonderfunktionen: nicht portiert; Builder-Rückmeldungen/Hosting-Zugang fehlen, alte JSON-Dateien erhalten
