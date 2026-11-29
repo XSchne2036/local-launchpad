@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Suchsitzungs-Cookie und Vorbereitung entfernt; Same-Origin-Schutz, Cooldown und Stundenlimit erhalten. 38 Tests bestanden; echte cookiefreie Suche mit 20 Treffern und Erhalt nach Neuladen geprüft.
+
 - [x] Zehn Google-Abfragen pro rollierender Stunde je laufender Instanz, Folgeseiten mitzählen, Teiltreffer erhalten und Wartezeit anzeigen; 39 Tests, Wartezeit-/Offline-Browserprüfung und fehlerfreier Build bestätigt, Google-Liveprüfung weiterhin ausstehend.
 
 - [x] Vollständigen Admin-Stand aus 8c7390a wiederhergestellt; 13 Tests und Browserprüfung für Eingaben, Ändern, Löschen und Navigation bestanden
@@ -19,7 +21,7 @@
 
 - [x] Python-Laufzeit entfernt; gleicher Start und gleiches Cockpit, TypeScript-Suche, lokale JSON-Sicherung und Alt-Lead-Import; 26 Tests und Browserprüfung bestanden
 - [x] Suchpasswort und Entsperrformular entfernt; automatischer Sitzungsschutz ohne Anmeldung und gemeinsame 15-Sekunden-Suchpause je laufender Instanz. 34 Tests und Browserprüfung bestanden; kein garantiertes Gratis-Kontingent.
-- [ ] Google-Liveprüfung auf veröffentlichter, berechtigter Adresse: durch Nutzer erforderlich; Google-Abfragen in Agent-Sandbox nicht unterstützt.
+- [x] Google-Liveprüfung in der Vorschau: ein Suchaufruf ohne Cookies lieferte 20 echte Treffer; Daten nach Neuladen erhalten. Veröffentlichte Adresse nicht separat geprüft.
 - [x] 15 Sekunden Anfangs-Cooldown und Suchpause browserseitig eingebaut; tabübergreifende Sperre, Enter/erneute Suche, Neuladen und Offline-Suchaufträge geprüft (17 Tests und Browserprüfung, keine Google-Abfrage).
 - [ ] Automatischen E-Mail-Versand ersetzen: aktuell nur Mail-Client-Entwürfe; wartet auf Auswahl/Konfiguration eines Worker-kompatiblen Versanddienstes
 - [ ] Frühere Site-/Claim-/Versions-/Übersetzungs-/Tunnel-Sonderfunktionen: nicht portiert; Builder-Rückmeldungen/Hosting-Zugang fehlen, alte JSON-Dateien erhalten

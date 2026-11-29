@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Rocket, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, Layers, Send, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
-import { runPlacesSearch, preparePlacesSearch } from "@/lib/search.functions";
+import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
@@ -43,7 +43,6 @@ const OBJECTIONS: { q: string; a: string }[] = [
 
 function CallCenter() {
   const searchPlaces = useServerFn(runPlacesSearch);
-  const prepareSearch = useServerFn(preparePlacesSearch);
   const syncFile = useServerFn(syncWorkspaceFile);
   const cooldown = useSearchCooldown();
   const searchPending = useRef(false);
@@ -153,8 +152,6 @@ function CallCenter() {
       if (!await cooldown.acquire()) return;
       persist(queueSearch(workspaceRef.current, job));
       setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
-      const session = await prepareSearch();
-      if (!session.ok) throw new Error(session.error);
       const result = await searchPlaces({ data: job });
       if (!result.ok) {
         if (result.code === "cooldown" || result.code === "quota") cooldown.deferUntil(result.retryAt);
