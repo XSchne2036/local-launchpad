@@ -48,5 +48,12 @@ export function useSearchCooldown() {
     return navigator.locks ? navigator.locks.request(SEARCH_COOLDOWN_KEY, attempt) : attempt();
   };
 
-  return { seconds, acquire };
+  const deferUntil = (deadline: number) => {
+    if (!Number.isFinite(deadline)) return;
+    shared.current = Math.max(shared.current, readSearchDeadline(browserStorage), deadline);
+    try { browserStorage.setItem(SEARCH_COOLDOWN_KEY, String(shared.current)); } catch { /* Retain the deadline in this tab. */ }
+    refresh();
+  };
+
+  return { seconds, acquire, deferUntil };
 }

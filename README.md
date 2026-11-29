@@ -36,7 +36,9 @@ Der lokale Start erlaubt Such- und Dateizugriff nur bei ausdrücklichem lokalen 
 
 ### Lovable-Vorschau / veröffentlichte Anwendung
 
-Google Maps ist über die Google-Verbindung angebunden. Damit der öffentlich erreichbare Suchaufruf keine kostenpflichtigen Google-Abfragen für Unbefugte ausführt, ist **LOCALLIFT_ADMIN_PASSWORD** (mindestens 12 Zeichen) als Projekt-Secret erforderlich. Es wurde noch nicht eingerichtet. Beim Suchen erscheint nach Einrichtung ein Passwortfeld; nach Entsperren gilt die signierte HttpOnly-Sitzung acht Stunden. Ohne Zugang wird Google nicht kontaktiert. Nach Änderungen an Secrets die veröffentlichte Anwendung erneut veröffentlichen.
+Google Maps ist über die Google-Verbindung angebunden. Kein zusätzliches Suchpasswort und keine Anmeldung erforderlich. Erst beim ausdrücklichen Klick auf Suchen wird automatisch eine signierte HttpOnly-Suchsitzung eingerichtet (acht Stunden, mit dem vorhandenen serverseitigen Verbindungsschlüssel signiert); der anschließende Suchaufruf prüft sie vor Google-Abfragen. Beim Öffnen des Cockpits entsteht kein Netzaufruf.
+
+15 Sekunden Anfangswartezeit und Suchpause gelten im Browser auch über mehrere Tabs. Zusätzlich lässt jede laufende Serverinstanz nur eine Suche gleichzeitig und höchstens einen Start alle 15 Sekunden zu; diese gemeinsame Pause gilt auch für verschiedene Browser derselben Instanz. Diese Bremse ist bewusst nur eine Best-Effort-Lösung: getrennte Serverinstanzen, Neustarts und neue Sitzungen verhindern keinen verteilten Missbrauch. Sie ist kein dauerhaftes Gesamtlimit und garantiert weder kostenlose Google-Abfragen noch Schutz vor allen fremden Kosten. Google-seitige Kontingente und Abrechnung separat begrenzen.
 
 Es werden höchstens fünf Seiten mit je 20 Ergebnissen pro bewusst gestarteter Suche abgefragt; keine automatischen Wiederholungen, kein Polling, keine Detail-Abfrage pro Treffer. Google-Nutzung kann Kosten verursachen. Die echte Google-Suche wurde in der Agent-Sandbox nicht live geprüft; auf einer berechtigten Vorschau/veröffentlichten Adresse testen.
 

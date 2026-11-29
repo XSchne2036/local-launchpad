@@ -16,7 +16,8 @@
 - [x] Status/Notizen im Cockpit zentral über das Backend speichern (wenn Backend läuft)
 
 - [x] Python-Laufzeit entfernt; gleicher Start und gleiches Cockpit, TypeScript-Suche, lokale JSON-Sicherung und Alt-Lead-Import; 26 Tests und Browserprüfung bestanden
-- [ ] Suchpasswort ersetzen und verlässlichen gemeinsamen Suchschutz festlegen: wartet auf Entscheidung zu Google-Anmeldung oder vorerst Passwort; Cooldowns allein garantieren kein Gratis-Kontingent. Google-Liveprüfung durch Nutzer erforderlich.
+- [x] Suchpasswort und Entsperrformular entfernt; automatischer Sitzungsschutz ohne Anmeldung und gemeinsame 15-Sekunden-Suchpause je laufender Instanz. 34 Tests und Browserprüfung bestanden; kein garantiertes Gratis-Kontingent.
+- [ ] Google-Liveprüfung auf veröffentlichter, berechtigter Adresse: durch Nutzer erforderlich; Google-Abfragen in Agent-Sandbox nicht unterstützt.
 - [x] 15 Sekunden Anfangs-Cooldown und Suchpause browserseitig eingebaut; tabübergreifende Sperre, Enter/erneute Suche, Neuladen und Offline-Suchaufträge geprüft (17 Tests und Browserprüfung, keine Google-Abfrage).
 - [ ] Automatischen E-Mail-Versand ersetzen: aktuell nur Mail-Client-Entwürfe; wartet auf Auswahl/Konfiguration eines Worker-kompatiblen Versanddienstes
 - [ ] Frühere Site-/Claim-/Versions-/Übersetzungs-/Tunnel-Sonderfunktionen: nicht portiert; Builder-Rückmeldungen/Hosting-Zugang fehlen, alte JSON-Dateien erhalten

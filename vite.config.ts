@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
   // Private local configuration is server-only, never exposed as VITE_*.
   const legacy = loadEnv(mode, `${process.cwd()}/backend`, "");
   const local = loadEnv(mode, process.cwd(), "");
-  for (const name of ["GOOGLE_PLACES_API_KEY", "LOCALLIFT_ADMIN_PASSWORD", "LOCALLIFT_LOCAL", "LOCALLIFT_DATA_DIR"]) {
+  for (const name of ["GOOGLE_PLACES_API_KEY", "LOCALLIFT_LOCAL", "LOCALLIFT_DATA_DIR"]) {
     const value = process.env[name] ?? local[name] ?? legacy[name];
     if (value) process.env[name] = value;
   }

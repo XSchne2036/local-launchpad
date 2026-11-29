@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Rocket, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, Layers, Send, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
-import { runPlacesSearch, unlockPlacesSearch } from "@/lib/search.functions";
+import { runPlacesSearch, preparePlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
@@ -43,12 +43,11 @@ const OBJECTIONS: { q: string; a: string }[] = [
 
 function CallCenter() {
   const searchPlaces = useServerFn(runPlacesSearch);
-  const unlockSearch = useServerFn(unlockPlacesSearch);
+  const prepareSearch = useServerFn(preparePlacesSearch);
   const syncFile = useServerFn(syncWorkspaceFile);
   const cooldown = useSearchCooldown();
   const searchPending = useRef(false);
   const importInput = useRef<HTMLInputElement>(null);
-  const [searchLocked, setSearchLocked] = useState(false);
   const [mailBatch, setMailBatch] = useState<Lead[]>([]);
   const initial: Workspace = { version: 1, leads: DEMO, calls: {}, dirty: [], searches: [] };
   const [workspace, setWorkspace] = useState<Workspace>(initial);
@@ -154,9 +153,11 @@ function CallCenter() {
       if (!await cooldown.acquire()) return;
       persist(queueSearch(workspaceRef.current, job));
       setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
+      const session = await prepareSearch();
+      if (!session.ok) throw new Error(session.error);
       const result = await searchPlaces({ data: job });
       if (!result.ok) {
-        setSearchLocked(result.code === "locked");
+        if (result.code === "cooldown") cooldown.deferUntil(result.retryAt);
         throw new Error(result.error);
       }
       const next = mergeRemote(workspaceRef.current, result.leads, {});
@@ -253,13 +254,6 @@ function CallCenter() {
             <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
           </div>
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
-          {searchLocked && <form className="flex flex-wrap items-center gap-2" onSubmit={async (event) => {
-            event.preventDefault(); const form = event.currentTarget; const password = String(new FormData(form).get("password") ?? ""); form.reset();
-            setBusy(true);
-            try { const result = await unlockSearch({ data: { password } }); setSearchLocked(!result.ok); setMsg({ text: result.ok ? "Suchzugang entsperrt. Suche jetzt erneut starten." : "Passwort nicht korrekt.", ok: result.ok }); }
-            catch { setMsg({ text: "Suchzugang nicht entsperrt. Bitte erneut versuchen.", ok: false }); }
-            finally { setBusy(false); }
-          }}><input aria-label="Passwort für Suchzugang" name="password" type="password" autoComplete="current-password" required className="rounded-md border border-border bg-background px-3 py-2 text-sm" /><Button disabled={busy}>Suchzugang entsperren</Button></form>}
           {mailBatch.length > 0 && <ul className="space-y-2">{mailBatch.map((lead) => <li key={lead.id} className="flex flex-wrap gap-3 text-sm"><span>{lead.name}</span><a href={mailtoUrl(lead)} className="text-primary underline">E-Mail-Entwurf öffnen</a></li>)}</ul>}
           {workspace.searches.length > 0 && <ul className="space-y-2">
             {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
