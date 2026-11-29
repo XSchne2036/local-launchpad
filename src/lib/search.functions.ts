@@ -30,6 +30,10 @@ export const runPlacesSearch = createServerFn({ method: "POST" })
       const result = await searchPlaces(data, {
         ...(localKey ? { localKey } : {}), ...(connectionKey ? { connectionKey } : {}), ...(gatewayKey ? { gatewayKey } : {}),
       });
+      if (result.quota && result.requests === 0) return {
+        ok: false as const, code: "quota" as const, retryAt: result.quota.retryAt,
+        error: "Stundenlimit erreicht: 10 von 10 Google-Abfragen dieser laufenden Instanz verbraucht. Bitte nach der Wartezeit erneut suchen.",
+      };
       return { ok: true as const, ...result };
     } catch (error) {
       return { ok: false as const, code: "search" as const, error: error instanceof Error && error.name !== "TypeError" && error.name !== "TimeoutError" ? error.message : "Google-Suche derzeit nicht erreichbar. Lokale Daten bleiben erhalten." };

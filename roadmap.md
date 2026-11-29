@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Zehn Google-Abfragen pro rollierender Stunde je laufender Instanz, Folgeseiten mitzählen, Teiltreffer erhalten und Wartezeit anzeigen; 39 Tests, Wartezeit-/Offline-Browserprüfung und fehlerfreier Build bestätigt, Google-Liveprüfung weiterhin ausstehend.
+
 - [x] Vollständigen Admin-Stand aus 8c7390a wiederhergestellt; 13 Tests und Browserprüfung für Eingaben, Ändern, Löschen und Navigation bestanden
 
 - [x] Pro Lead Kundenantwort und Rückruftermin lokal speichern; Ändern und bestätigtes Löschen ergänzt (13 Tests und Offline-Browserprüfung)

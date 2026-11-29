@@ -42,6 +42,8 @@ Google Maps ist über die Google-Verbindung angebunden. Kein zusätzliches Suchp
 
 Es werden höchstens fünf Seiten mit je 20 Ergebnissen pro bewusst gestarteter Suche abgefragt; keine automatischen Wiederholungen, kein Polling, keine Detail-Abfrage pro Treffer. Google-Nutzung kann Kosten verursachen. Die echte Google-Suche wurde in der Agent-Sandbox nicht live geprüft; auf einer berechtigten Vorschau/veröffentlichten Adresse testen.
 
+Zusätzlich gelten **zehn Google-Abfragen in den letzten 60 Minuten je laufender Instanz**, online und auf dem Laptop gemeinsam für alle Browser dieser Instanz. Jede tatsächlich versuchte Ergebnisseite zählt einzeln, auch bei Fehlern; ein Klick mit fünf Seiten kann fünf Plätze verbrauchen. Die elfte Abfrage wird vor dem Google-Aufruf blockiert. Bei Erreichen während einer mehrseitigen Suche bleiben bereits erhaltene Ergebnisse und der offene Suchauftrag lokal gespeichert. Die Suchbuttons zeigen die Wartezeit an; Notizen, Kontakte und Offline-Suchaufträge bleiben nutzbar. Der Zähler liegt nur im Arbeitsspeicher: Neustarts setzen ihn zurück, getrennte Instanzen teilen ihn nicht. Dies ist kein Monatsbudget, keine Begrenzung auf zehn Personen und keine Gratis-Garantie; die verwaltete Google-Verbindung bietet kein dauerhaftes Google-Gratis-Kontingent.
+
 ## Daten bleiben lokal
 
 - Leads, Status, Notizen, Kundenantworten, Rückruftermine, Änderungen, Löschungen und Suchaufträge bleiben im bisherigen Browserspeicher (`ll-workspace-v1`).

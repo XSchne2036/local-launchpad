@@ -157,12 +157,13 @@ function CallCenter() {
       if (!session.ok) throw new Error(session.error);
       const result = await searchPlaces({ data: job });
       if (!result.ok) {
-        if (result.code === "cooldown") cooldown.deferUntil(result.retryAt);
+        if (result.code === "cooldown" || result.code === "quota") cooldown.deferUntil(result.retryAt);
         throw new Error(result.error);
       }
       const next = mergeRemote(workspaceRef.current, result.leads, {});
-      persist({ ...next, searches: next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
-      setMsg({ text: `${result.total} gefunden, ${result.leads.length} passende Leads. Ergebnisse lokal gespeichert.`, ok: true });
+      persist({ ...next, searches: result.quota ? next.searches : next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
+      if (result.quota) cooldown.deferUntil(result.quota.retryAt);
+      setMsg({ text: `${result.total} gefunden, ${result.leads.length} passende Leads. Ergebnisse lokal gespeichert.${result.quota ? " Stundenlimit erreicht (10 von 10 Google-Abfragen); weitere Seiten nicht abgerufen. Suchauftrag bleibt gespeichert." : ""}`, ok: !result.quota });
     } catch (error) {
       setMsg({ text: `${error instanceof Error ? error.message : "Suche nicht ausgeführt."} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.`, ok: false });
     } finally { searchPending.current = false; setBusy(false); }
@@ -249,7 +250,7 @@ function CallCenter() {
             </select>
             <label className="text-sm flex items-center gap-1">Seiten <input aria-label="Seiten" type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
             <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> nur ohne Website</label>
-            <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? "Bitte warten…" : online && cooldown.seconds > 0 ? `Suchen in ${cooldown.seconds}s` : "Suchen"}</Button>
+            <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? "Bitte warten…" : online && cooldown.seconds > 0 ? `Suchen in ${cooldown.seconds >= 60 ? `${Math.ceil(cooldown.seconds / 60)} min` : `${cooldown.seconds}s`}` : "Suchen"}</Button>
             <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> Batch: 5 Leads bauen</Button>
             <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
           </div>

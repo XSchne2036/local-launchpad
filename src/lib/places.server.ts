@@ -1,5 +1,6 @@
 import { placesResponse, placesToLeads, type Place, type searchInput } from "./places";
 import type { z } from "zod";
+import { reserveGoogleRequest } from "./search-quota.server";
 
 type Credentials = { localKey?: string; connectionKey?: string; gatewayKey?: string };
 const FIELD_MASK = "places.id,places.displayName,places.formattedAddress,places.primaryType,places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,places.rating,places.userRatingCount,places.businessStatus,places.googleMapsUri,nextPageToken";
@@ -18,7 +19,15 @@ export async function searchPlaces(input: z.infer<typeof searchInput>, credentia
   const url = direct ? "https://places.googleapis.com/v1/places:searchText" : "https://connector-gateway.lovable.dev/google_maps/places/v1/places:searchText";
   const collected: Place[] = [];
   let pageToken: string | undefined;
+  let requests = 0;
+  let quota: { retryAt: number; used: number; limit: number } | null = null;
   for (let page = 0; page < input.pages; page++) {
+    const reservation = reserveGoogleRequest();
+    if (!reservation.allowed) {
+      quota = { retryAt: reservation.retryAt, used: reservation.used, limit: reservation.limit };
+      break;
+    }
+    requests++;
     const response = await fetch(url, {
       method: "POST", headers, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ textQuery: input.query, regionCode: input.region, pageSize: 20,
@@ -39,5 +48,5 @@ export async function searchPlaces(input: z.infer<typeof searchInput>, credentia
     pageToken = result.nextPageToken;
     if (!pageToken) break;
   }
-  return { total: new Set(collected.map((item) => item.id)).size, leads: placesToLeads(collected, input) };
+  return { total: new Set(collected.map((item) => item.id)).size, leads: placesToLeads(collected, input), requests, quota };
 }
