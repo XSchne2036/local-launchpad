@@ -1,79 +1,67 @@
-# LocalLift — lokales Akquise-Cockpit
+# LocalLift — eine Anwendung, ein Start
 
-Frontend: TanStack Start / React / Tailwind. Optionaler lokaler Dienst: Python / FastAPI auf Port **8002**, JSON-Dateien statt externer Datenbank. Keine verpflichtende Lovable-Cloud-Verbindung.
+LocalLift läuft vollständig in TanStack Start / TypeScript. Das Akquise-Cockpit und die Google-Suche gehören zu derselben Anwendung. Es gibt keinen Python-Prozess, keinen zweiten Admin und keinen Dienst auf Port 8002. Keine verpflichtende externe Datenbank.
 
 ## Laptop vorbereiten
 
-**Wichtig:** Ein GitHub-Download enthält Quellcode, aber nicht alle installierten Bibliotheken. Ein vollständig frischer Laptop kann deshalb nicht allein mit dem Quellcode offline kompilieren. Bun (mit passender Node-Laufzeit für die Werkzeuge) und für den lokalen Dienst Python 3.10+ müssen vorhanden sein. Bibliotheken und plattformspezifische Binärdateien müssen vorab für genau dieses Betriebssystem installiert oder als Offline-Pakete bereitgestellt werden. Versionsbindung erfolgt über `bun.lock` und `backend/requirements.txt`.
+Bun und eine passende Node-Laufzeit müssen installiert sein. Ein Quellcode-Download enthält keine installierten Bibliotheken; auf einem frischen Laptop ist eine rein offline erfolgende Erstinstallation ohne vorbereiteten Paketcache nicht möglich.
 
-Einmal mit Internet auf dem Zielrechner vorbereiten:
+Einmal auf dem Zielrechner mit Internet:
 
-```bash
+```sh
 bun install --frozen-lockfile
-python -m venv backend/.venv
-# Windows: backend\.venv\Scripts\activate
-# Linux/macOS: source backend/.venv/bin/activate
-python -m pip install -r backend/requirements.txt
 ```
 
-Für eine spätere **Offline-Python-Installation** auf gleicher Plattform können die Pakete vorab bereitgestellt werden:
+Danach mit vorhandenen Bibliotheken offline starten und kompilieren. Keine Bibliotheken werden beim Öffnen des Cockpits aus dem Internet nachgeladen. Für einen anderen Rechner/Betriebssystem die passenden Pakete und Binärdateien vorab bereitstellen.
 
-```bash
-python -m pip download -r backend/requirements.txt -d offline-wheels
-# Danach ohne Internet:
-python -m pip install --no-index --find-links=offline-wheels -r backend/requirements.txt
+## Einziger Start
+
+**Windows:** `start.bat` aufrufen, dann **http://localhost:5000/admin** öffnen. Die alten Namen `startbackend.bat` und `startfrontend.bat` führen aus Kompatibilitätsgründen zum gleichen Start. Nur einen davon aufrufen; `--strictPort` verhindert einen zweiten Dienst auf einem Ausweichport.
+
+**Linux/macOS:**
+
+```sh
+LOCALLIFT_LOCAL=1 bun run dev --host 127.0.0.1 --port 5000 --strictPort
 ```
 
-Auch Bun/Node-Pakete müssen vollständig lokal installiert oder im passenden Paketcache vorhanden sein; ein leerer Cache genügt nicht. Bereits installierte `node_modules` nicht ungeprüft zwischen unterschiedlichen Betriebssystemen kopieren. Keine Pakete werden beim Öffnen des Cockpits nachgeladen.
+Lokal kompilieren: `bun run build`. Ein Offline-Kompiliertest auf einem frisch vorbereiteten Windows-Laptop wurde hier nicht durchgeführt.
 
-## Lokal starten (nach Vorbereitung ohne Internet)
+## Echte Google-Suche
 
-```bash
-bun run dev --host 127.0.0.1 --port 5000
-```
+### Laptop ohne Lovable-Abhängigkeit
 
-Öffnen: **http://localhost:5000/admin**. Unter Windows startet `startfrontend.bat` denselben lokalen Entwicklungsserver.
+`.env.example` nach `.env.local` kopieren und dort **GOOGLE_PLACES_API_KEY** für Places API (New) eintragen. Eine bereits vorhandene `backend/.env` wird für den bisherigen Google-Schlüssel weiterhin gelesen. Keine privaten Schlüssel in `VITE_*`-Variablen oder in Browserdaten speichern. `.env.local` und `data.local/` sind durch die vorhandene `*.local`-Regel von Git ausgeschlossen.
 
-Optional, in einem zweiten Terminal:
+Der lokale Start erlaubt Such- und Dateizugriff nur bei ausdrücklichem lokalen Modus und Zugriff über localhost/127.0.0.1. Das ist kein öffentliches LAN-System. Der Google-Schlüssel wird nur serverseitig verwendet. Internet ist nur für den Klick auf Suchen nötig; ohne Verbindung bleibt der Auftrag gespeichert.
 
-```bash
-# Zuerst die vorbereitete Python-Umgebung aktivieren
-cd backend
-uvicorn app.main:app --host 0.0.0.0 --port 8002
-```
+### Lovable-Vorschau / veröffentlichte Anwendung
 
-Unter Windows: `startbackend.bat` (Python-Pakete müssen für dessen Python-Aufruf installiert sein). Der Dienst funktioniert auch ohne Google-Key für gespeicherte JSON-Daten. Konfiguration: `backend/.env`, siehe `backend/.env.example`. Private Schlüssel niemals in `VITE_*`-Variablen oder im Browser speichern.
+Google Maps ist über die Google-Verbindung angebunden. Damit der öffentlich erreichbare Suchaufruf keine kostenpflichtigen Google-Abfragen für Unbefugte ausführt, ist **LOCALLIFT_ADMIN_PASSWORD** (mindestens 12 Zeichen) als Projekt-Secret erforderlich. Es wurde noch nicht eingerichtet. Beim Suchen erscheint nach Einrichtung ein Passwortfeld; nach Entsperren gilt die signierte HttpOnly-Sitzung acht Stunden. Ohne Zugang wird Google nicht kontaktiert. Nach Änderungen an Secrets die veröffentlichte Anwendung erneut veröffentlichen.
 
-Kompilieren mit lokal installierten Werkzeugen: `bun run build`. Ein Offline-Kompiliertest auf einem frisch vorbereiteten Laptop wurde hier nicht durchgeführt; die Offline-Bedienung und Persistenz des Cockpits werden separat getestet.
+Es werden höchstens fünf Seiten mit je 20 Ergebnissen pro bewusst gestarteter Suche abgefragt; keine automatischen Wiederholungen, kein Polling, keine Detail-Abfrage pro Treffer. Google-Nutzung kann Kosten verursachen. Die echte Google-Suche wurde in der Agent-Sandbox nicht live geprüft; auf einer berechtigten Vorschau/veröffentlichten Adresse testen.
 
-## Was lokal funktioniert
+## Daten bleiben lokal
 
-- Leads manuell anlegen, filtern, Gesprächsleitfäden und Einwände nutzen.
-- Leads, Status, Notizen und offene Suchaufträge im Browser speichern und nach Neustart wieder öffnen.
-- Kontaktkarten und eine JSON-Sicherung herunterladen; Builder-Links und E-Mail-Entwürfe lokal erzeugen.
-- Über **Lokal abgleichen** die gespeicherten Leads des Python-Dienstes einlesen und ausstehende Status-/Notizänderungen übertragen. Dies geschieht nur auf Klick, nicht automatisch beim Öffnen oder beim Bearbeiten. Nicht bestätigte Änderungen bleiben ausstehend; lokale Änderungen werden nicht durch ältere Daten überschrieben.
+- Leads, Status, Notizen, Kundenantworten, Rückruftermine, Änderungen, Löschungen und Suchaufträge bleiben im bisherigen Browserspeicher (`ll-workspace-v1`).
+- **Lokal abgleichen** schreibt auf dem Laptop ausdrücklich nach `data.local/workspace.json` und liest vorhandene lokale Datensätze ein. Erst nach erfolgreichem Schreiben werden Änderungen bestätigt; währenddessen neu eingegebene Gesprächsdaten bleiben ausstehend. JSON-Dateien werden atomar ersetzt; beschädigte Dateien nicht überschrieben.
+- Beim ersten Dateiabgleich werden vorhandene **backend/data/leads.json** samt Gesprächsstatus und Notizen übernommen. Die alte Datei wird nicht verändert. Alle anderen alten JSON-Dateien bleiben ebenfalls unverändert erhalten.
+- **Daten importieren** liest eine portable LocalLift-Sicherung oder eine frühere `leads.json` direkt vom Rechner, ohne Upload. Lokale Änderungen und Löschungen bleiben geschützt.
+- **Sicherung herunterladen** exportiert Leads, Gesprächsdaten und Suchaufträge. Browserdaten sind an Adresse, Port und Browserprofil gebunden. Vor einem Wechsel sichern; danach importieren.
+- Online gibt es bewusst keine zentrale geteilte Datendatei und keine verpflichtende Cloud-Datenbank. Der Online-Abgleich meldet dies ehrlich.
+- Die sechs mitgelieferten Beispielleads sind gekennzeichnet. Fehlgeschlagene Google-Suchen erzeugen keine erfundenen Firmen.
 
-Browserdaten sind an Browserprofil und Adresse gebunden. Ein anderer Port, Browser oder Laptop übernimmt sie nicht automatisch. Die JSON-Sicherung enthält Leads, Notizen und Suchaufträge und dient als portable Datensicherung; eine Wiederherstellungsoberfläche ist noch nicht vorhanden. Bei gesperrtem/vollem Browserspeicher erscheint eine Warnung statt einer falschen Speicherbestätigung. Manuell angelegte Leads verbleiben im Browser; gemeinsame Verwaltung dieser Leads ist noch nicht implementiert.
+## Buttons und Grenzen
 
-Die sechs mitgelieferten Beispielleads sind ausdrücklich Beispieldaten. Fehlende Google-Ergebnisse werden **nicht** durch erfundene Firmen oder Telefonnummern ersetzt.
+Telefon, WhatsApp, Maps, vCard, E-Mail, Ändern, Löschen sowie Lovable- und MrErmin-Buttons bleiben im Cockpit. Die Builder-Batchauswahl stellt bis zu fünf Leads bereit. MrErmin öffnet `/onboarding` mit Firmendaten; die Datenübernahme muss weiterhin im separaten MrErmin-Projekt ergänzt werden. `VITE_MRERMIN_URL` kann das Ziel ändern.
 
-## Aktionen mit Internet
+**E-Mail-Batch (10)** bereitet pro Empfänger einen separat öffnenden E-Mail-Entwurf vor; tatsächlichen Versand übernimmt der lokale Mail-Client. Kein automatischer SMTP-Versand und keine falsche Versandbestätigung. Das ist nicht gleichbedeutend mit dem früheren Python-SMTP-Outreach.
 
-Nur eine bewusste Aktion löst einen externen Zugriff aus:
+Die früheren Python-Sonderfunktionen für automatische Übersetzungen, HTML-Site-/Claim-/Versionsverwaltung und gestartete cloudflared-Prozesse sind nicht in diese Umstellung portiert. Ihre JSON-Daten werden nicht gelöscht, aber die alten HTTP-Endpunkte gibt es nicht mehr. Webseiten werden über die beiden Builder erstellt; automatisches Hosting, Google-OAuth-Claim und Rückmeldungen aus den Buildern sind keine fertiggestellten Funktionen dieser Anwendung.
 
-- **Suchen / Erneut suchen:** Der lokale Python-Dienst benötigt Internet und `GOOGLE_PLACES_API_KEY` mit aktivierter Places API (New), um echte Google-Daten zu holen. Ohne Verbindung bleibt der Suchauftrag gespeichert, bestehende Leads werden nicht gelöscht. Kein automatischer Wiederholungsversuch beim Wiederverbinden.
-- **Build with Lovable / MrErmin**, **WhatsApp** und **Maps** öffnen den jeweiligen externen Dienst. Ohne Internet können diese Dienste keine neuen Ergebnisse liefern; das lokale Cockpit bleibt bedienbar. Ein geöffneter Link zählt nicht automatisch als versendete Demo.
-- **E-Mail-Batch:** benötigt den Python-Dienst und SMTP-Konfiguration/Verbindung. Bei fehlender Verbindung wird kein erfolgreicher Versand behauptet. Vor einem erneuten Versand nach Verbindungsabbruch den Versandstatus im Python-Admin prüfen, um Doppelversand zu vermeiden.
-- `mailto:` öffnet den lokalen Mail-Client; tatsächliches Versenden benötigt dessen Verbindung. `tel:` öffnet den Telefonie-Client; ein echter Anruf benötigt dessen Telefonnetz/Verbindung.
-
-`VITE_BACKEND_URL` kann optional im Frontend auf einen anderen Dienst zeigen (Standard: `http://localhost:8002`). `VITE_MRERMIN_URL` ändert das MrErmin-Ziel (Standard: `https://mrermin.wasmer.app`). Externe Dienste sind optional für lokale Verwaltung, aber ihre echten Leistungen lassen sich nicht offline ersetzen.
-
-## Grenzen der Integration
-
-Lovable verwendet Build-with-URL, keine lokale vollautomatische KI-Generierung. MrErmin öffnet `/onboarding` mit Unternehmensdaten in URL-Parametern; deren Übernahme benötigt weiterhin eine Änderung im separaten MrErmin-Projekt. Vollständige Google-OAuth-Verifizierung, automatische Rückmeldung aus den Buildern und durchgängige Plattform-Mehrsprachigkeit sind nicht als fertig implementiert anzusehen.
+WhatsApp, Maps und Builder benötigen für ihre tatsächliche Leistung Internet. E-Mail- und Telefon-Links öffnen den eingerichteten lokalen Client. Ohne Verbindung bleibt das Cockpit nutzbar und behauptet keinen ausgeführten Versand oder Anruf.
 
 ## Tests
 
-```bash
-bunx vitest run src/test/local-workspace.test.ts src/test/phone.test.ts --maxWorkers=2
+```sh
+bunx vitest run src/test --maxWorkers=2
 ```

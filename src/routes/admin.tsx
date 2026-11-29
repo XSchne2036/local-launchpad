@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Rocket, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, Layers, Send, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, requestJson, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { runPlacesSearch, unlockPlacesSearch } from "@/lib/search.functions";
+import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { lovableBuildUrl, mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
@@ -21,8 +24,6 @@ export const Route = createFileRoute("/admin")({
   }),
 });
 
-const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8002";
-
 const DEMO: Lead[] = [
   { id: "d1", name: "Salon Haarmonie", category: "Friseur", city: "Berlin", address: "Kastanienallee 12, 10435 Berlin, Deutschland", phone: "030 4412345", email: "info@salon-haarmonie.example", google_maps_uri: "https://maps.google.com/?q=Kastanienallee+12+Berlin", rating: 4.8, rating_count: 132, region: "DE" },
   { id: "d2", name: "Kfz-Meister Huber", category: "Autowerkstatt", city: "Wien", address: "Favoritenstraße 88, 1100 Wien, Österreich", phone: "0664 1234567", rating: 4.6, rating_count: 57, region: "AT" },
@@ -40,6 +41,12 @@ const OBJECTIONS: { q: string; a: string }[] = [
 ];
 
 function CallCenter() {
+  const searchPlaces = useServerFn(runPlacesSearch);
+  const unlockSearch = useServerFn(unlockPlacesSearch);
+  const syncFile = useServerFn(syncWorkspaceFile);
+  const importInput = useRef<HTMLInputElement>(null);
+  const [searchLocked, setSearchLocked] = useState(false);
+  const [mailBatch, setMailBatch] = useState<Lead[]>([]);
   const initial: Workspace = { version: 1, leads: DEMO, calls: {}, dirty: [], searches: [] };
   const [workspace, setWorkspace] = useState<Workspace>(initial);
   const workspaceRef = useRef(workspace);
@@ -73,7 +80,6 @@ function CallCenter() {
 
   const update = (id: string, patch: Partial<CallState>) => {
     const next = updateCall(workspaceRef.current, id, patch);
-    if (id.startsWith("local-") || DEMO.some((l) => l.id === id)) next.dirty = next.dirty.filter((x) => x !== id);
     persist(next);
   };
 
@@ -89,7 +95,7 @@ function CallCenter() {
   const [editing, setEditing] = useState<Lead | null>(null);
 
   const remove = (lead: Lead) => {
-    if (!confirm(`„${lead.name}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt. Die gespeicherten Daten im Python-Dienst bleiben unverändert.`)) return;
+    if (!confirm(`„${lead.name}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt.`)) return;
     persist(deleteLead(workspaceRef.current, lead.id));
     setBatch((items) => items.filter((l) => l.id !== lead.id));
     if (activeId === lead.id) setActiveId("");
@@ -112,46 +118,20 @@ function CallCenter() {
     setEditing(null);
     setMsg({ text: `${lead.name} lokal geändert.`, ok: true });
   };
-  const localRequest = <T,>(path: string, options: RequestInit = {}) =>
-    requestJson<T>(`${BACKEND_URL}${path}`, options, true);
-
-  const readRemote = async () => {
-    const j = await localRequest<{ items?: Record<string, unknown>[]; leads?: Record<string, unknown>[] }>("/leads");
-    const items = j.items ?? j.leads ?? [];
-    const mapped: Lead[] = items.map((l) => ({
-      id: String(l["id"]), name: String(l["name"] ?? ""),
-      category: String(l["primary_type"] ?? "Unternehmen").replace(/_/g, " "),
-      city: String(l["source_query"] ?? "").split(" in ").pop() ?? "",
-      address: String(l["address"] ?? ""), phone: (l["phone"] as string | null) ?? null,
-      email: (l["email"] as string | null) ?? null, rating: (l["rating"] as number | null) ?? null,
-      rating_count: (l["rating_count"] as number | null) ?? null,
-      google_maps_uri: (l["google_maps_uri"] as string | null) ?? null,
-      region: String(l["region_code"] ?? "DE").toUpperCase(),
-    }));
-    const remote: Record<string, CallState> = {};
-    for (const l of items) {
-      const status = STATUSES.find((s) => s.id === l["call_status"])?.id ?? "new";
-      remote[String(l["id"])] = { status, note: String(l["call_note"] ?? "") };
-    }
-    persist(mergeRemote(workspaceRef.current, mapped, remote));
-    return mapped.length;
-  };
-
   const sync = async () => {
     setBusy(true);
     try {
-      for (const id of workspaceRef.current.dirty) {
-        const call = workspaceRef.current.calls[id];
-        if (!call) continue;
-        await localRequest(`/leads/${encodeURIComponent(id)}/call`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ call_status: call.status, call_note: call.note }),
-        });
-        // Edits made while a request was pending must remain queued.
-        if (workspaceRef.current.calls[id] === call) persist({ ...workspaceRef.current, dirty: workspaceRef.current.dirty.filter((x) => x !== id) });
+      const snapshot = workspaceRef.current;
+      const result = await syncFile({ data: snapshot });
+      if (!result.ok) throw new Error(result.error);
+      if (result.mode === "file") {
+        const current = workspaceRef.current;
+        const next = importWorkspaceFile(current, result.workspace);
+        persist({ ...next, dirty: current.dirty.filter((id) => current.calls[id] !== snapshot.calls[id]) });
+        setMsg({ text: `${next.leads.length} Leads lokal abgeglichen und in einer Datei gesichert.`, ok: true });
+      } else {
+        setMsg({ text: "Daten bleiben in diesem Browser gespeichert. Sicherung für einen anderen Laptop herunterladen; keine zentrale Cloud-Datei.", ok: true });
       }
-      const count = await readRemote();
-      setMsg({ text: `${count} gespeicherte Leads eingelesen. Lokale Änderungen bleiben erhalten.`, ok: true });
     } catch (error) {
       setMsg({ text: `${error instanceof Error ? error.message : "Keine Verbindung."} Änderungen bleiben lokal gespeichert; nichts wird automatisch wiederholt.`, ok: false });
     } finally { setBusy(false); }
@@ -167,11 +147,14 @@ function CallCenter() {
     }
     setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
     try {
-      const p = new URLSearchParams({ query: job.query, region: job.region, max_pages: String(job.pages), only_without_website: String(job.noWeb), language: (["DE","AT","CH","LI","LU"].includes(job.region) ? "de" : job.region === "ID" ? "id" : "en") });
-      const j = await localRequest<{ total_found?: number; leads_without_website?: number }>(`/scraper/run?${p}`, { method: "POST" });
-      await readRemote();
-      persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
-      setMsg({ text: `${j.total_found ?? 0} gefunden, ${j.leads_without_website ?? 0} ohne Website. Ergebnisse lokal gespeichert.`, ok: true });
+      const result = await searchPlaces({ data: job });
+      if (!result.ok) {
+        setSearchLocked(result.code === "locked");
+        throw new Error(result.error);
+      }
+      const next = mergeRemote(workspaceRef.current, result.leads, {});
+      persist({ ...next, searches: next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
+      setMsg({ text: `${result.total} gefunden, ${result.leads.length} passende Leads. Ergebnisse lokal gespeichert.`, ok: true });
     } catch (error) {
       setMsg({ text: `${error instanceof Error ? error.message : "Suche nicht ausgeführt."} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.`, ok: false });
     } finally { setBusy(false); }
@@ -198,18 +181,19 @@ function CallCenter() {
     setMsg({ text: `${next.length} Leads bereit – unten pro Lead auf „Lovable“ oder „MrErmin“ klicken.`, ok: true });
   };
 
-  const batchMail = async () => {
-    if (!confirm("E-Mail an bis zu 10 Leads mit E-Mail-Adresse senden?")) return;
-    setBusy(true);
+  const batchMail = () => {
+    const recipients = visible.filter((lead) => lead.email).slice(0, 10);
+    setMailBatch(recipients);
+    setMsg({ text: recipients.length ? `${recipients.length} E-Mail-Entwürfe vorbereitet. Noch nichts versendet.` : "Keine Leads mit E-Mail-Adresse für diese Auswahl.", ok: recipients.length > 0 });
+  };
+
+  const importFile = async (file: File) => {
     try {
-      if (!navigator.onLine) throw new Error("Offline: Keine E-Mail versendet. Entwürfe können weiterhin lokal erstellt werden.");
-      const j = await localRequest<{ processed: number; results: { status: string }[] }>("/outreach/send-batch?limit=10", { method: "POST" });
-      const ok = j.results.filter((x) => x.status === "ok").length;
-      setMsg(j.processed === 0
-        ? { text: "Keine passenden Leads: Es braucht eine E-Mail-Adresse und eine fertige Seite.", ok: false }
-        : { text: `${ok} von ${j.processed} E-Mails gesendet.`, ok: ok > 0 });
-    } catch (error) { setMsg({ text: error instanceof Error ? error.message : "Versand nicht bestätigt. Vor einem erneuten Versand den Versandstatus prüfen.", ok: false }); }
-    finally { setBusy(false); }
+      if (file.size > 20000000) throw new Error("Datei zu groß (maximal 20 MB).");
+      const next = importWorkspaceFile(workspaceRef.current, JSON.parse(await file.text()));
+      persist(next);
+      setMsg({ text: `${next.leads.length} Leads nach Import verfügbar. Lokale Änderungen bleiben erhalten.`, ok: true });
+    } catch (error) { setMsg({ text: error instanceof Error ? error.message : "Import nicht ausgeführt.", ok: false }); }
   };
 
   const visible = useMemo(() => leads.filter((l) => {
@@ -225,10 +209,10 @@ function CallCenter() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/40 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-6 min-h-16 py-3 grid grid-cols-[auto_minmax(0,1fr)] sm:flex items-center sm:justify-between gap-x-4 gap-y-1">
           <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> LocalLift</Link>
-          <h1 className="font-display font-bold text-lg">Akquise-Cockpit</h1>
-          <span className="text-xs text-muted-foreground">{online ? "Lokale Verwaltung" : "Offline · Lokale Verwaltung"}</span>
+          <h1 className="font-display font-bold text-lg min-w-0 break-words">Akquise-Cockpit</h1>
+          <span className="text-xs text-muted-foreground col-span-2 sm:ml-auto">{online ? "Lokale Verwaltung" : "Offline · Lokale Verwaltung"}</span>
         </div>
       </header>
 
@@ -237,6 +221,8 @@ function CallCenter() {
         <div className="flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> Lokal abgleichen{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> Sicherung herunterladen</Button>
+          <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> Daten importieren</Button>
+          <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label="Sicherung importieren" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
           <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> Lead anlegen</Button>
           <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} Beispieldaten · {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} gespeicherte Leads</span>
         </div>
@@ -260,6 +246,14 @@ function CallCenter() {
             <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
           </div>
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
+          {searchLocked && <form className="flex flex-wrap items-center gap-2" onSubmit={async (event) => {
+            event.preventDefault(); const form = event.currentTarget; const password = String(new FormData(form).get("password") ?? ""); form.reset();
+            setBusy(true);
+            try { const result = await unlockSearch({ data: { password } }); setSearchLocked(!result.ok); setMsg({ text: result.ok ? "Suchzugang entsperrt. Suche jetzt erneut starten." : "Passwort nicht korrekt.", ok: result.ok }); }
+            catch { setMsg({ text: "Suchzugang nicht entsperrt. Bitte erneut versuchen.", ok: false }); }
+            finally { setBusy(false); }
+          }}><input aria-label="Passwort für Suchzugang" name="password" type="password" autoComplete="current-password" required className="rounded-md border border-border bg-background px-3 py-2 text-sm" /><Button disabled={busy}>Suchzugang entsperren</Button></form>}
+          {mailBatch.length > 0 && <ul className="space-y-2">{mailBatch.map((lead) => <li key={lead.id} className="flex flex-wrap gap-3 text-sm"><span>{lead.name}</span><a href={mailtoUrl(lead)} className="text-primary underline">E-Mail-Entwurf öffnen</a></li>)}</ul>}
           {workspace.searches.length > 0 && <ul className="space-y-2">
             {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
               <span>Offener Suchauftrag: {job.query} · {job.region}</span>

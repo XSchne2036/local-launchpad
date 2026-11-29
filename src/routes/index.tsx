@@ -1,19 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import heroBg from "@/assets/hero-bg.jpg";
+import { Button } from "@/components/ui/button";
 import {
   MapPin, Sparkles, Globe, ShieldCheck, Rocket, Languages,
   Bot, LineChart, Lock, ArrowRight, Check, Star, Zap,
 } from "lucide-react";
 
-const BACKEND_URL =
-  (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8002";
-
 const scrollTo = (id: string) => (e: React.MouseEvent) => {
   e.preventDefault();
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 };
-const openBackend = (path = "/") => () => window.open(BACKEND_URL + path, "_blank", "noopener");
-
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
@@ -80,9 +76,7 @@ function Nav() {
         </nav>
         <div className="flex items-center gap-3">
           <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground transition hidden sm:block">Akquise-Cockpit</Link>
-          <button onClick={openBackend("/")} className="bg-gradient-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium shadow-glow hover:scale-105 transition">
-            Admin öffnen
-          </button>
+          <Button asChild><Link to="/admin">Admin öffnen</Link></Button>
         </div>
       </div>
     </header>
@@ -116,12 +110,12 @@ function Hero() {
           erstellen automatisch moderne, SEO-optimierte Landingpages — bereit zum Claimen.
         </p>
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button onClick={openBackend("/")} className="group bg-gradient-primary text-primary-foreground px-6 py-3 rounded-xl font-medium shadow-glow hover:scale-105 transition flex items-center gap-2">
+          <Button asChild className="group"><Link to="/admin">
             Jetzt starten <ArrowRight className="size-4 group-hover:translate-x-1 transition" />
-          </button>
-          <button onClick={openBackend("/sites")} className="px-6 py-3 rounded-xl font-medium border border-border bg-card/40 backdrop-blur hover:bg-card transition">
-            Beispielseite ansehen
-          </button>
+          </Link></Button>
+          <Button variant="outline" asChild><Link to="/admin">
+            Beispielleads ansehen
+          </Link></Button>
         </div>
 
         <div className="mt-20 relative">
@@ -303,7 +297,7 @@ function Pricing() {
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
-            <button onClick={openBackend("/")} className="w-full py-3 rounded-xl border border-border hover:bg-secondary transition">Kostenlos starten</button>
+            <Button variant="outline" className="w-full" asChild><Link to="/admin">Kostenlos starten</Link></Button>
           </div>
           <div className="p-8 rounded-2xl border-2 border-primary/60 bg-card shadow-glow relative">
             <div className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-gradient-primary text-primary-foreground text-xs font-medium">Empfohlen</div>
@@ -336,9 +330,9 @@ function CTA() {
           <p className="text-muted-foreground text-lg mb-8 max-w-xl mx-auto">
             Starte den ersten automatischen Scan und sieh in 60 Sekunden die ersten generierten Seiten.
           </p>
-          <button onClick={openBackend("/")} className="bg-gradient-primary text-primary-foreground px-8 py-4 rounded-xl font-medium shadow-glow hover:scale-105 transition inline-flex items-center gap-2">
+          <Button asChild><Link to="/admin">
             Demo starten <ArrowRight className="size-4" />
-          </button>
+          </Link></Button>
         </div>
       </div>
     </section>

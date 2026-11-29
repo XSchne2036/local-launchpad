@@ -1,4 +1,5 @@
 import type { Lead } from "./builders";
+import { legacyLeads } from "./places";
 
 export const STATUSES = [
   { id: "new", label: "Neu" }, { id: "no_answer", label: "Nicht erreicht" },
@@ -102,6 +103,29 @@ export function deleteLead(workspace: Workspace, id: string): Workspace {
     dirty: workspace.dirty.filter((x) => x !== id),
     editedLeads: (workspace.editedLeads ?? []).filter((x) => x !== id),
     deletedLeads: [...new Set([...(workspace.deletedLeads ?? []), id])],
+  };
+}
+
+export function importWorkspaceFile(workspace: Workspace, value: unknown): Workspace {
+  if (Array.isArray(value)) {
+    const leads = legacyLeads(value);
+    const calls: Record<string, CallState> = {};
+    for (const row of value) {
+      if (!record(row) || typeof row['id'] !== "string") continue;
+      calls[row['id']] = { status: STATUSES.find((s) => s.id === row['call_status'])?.id ?? "new", note: typeof row['call_note'] === "string" ? row['call_note'] : "" };
+    }
+    return mergeRemote(workspace, leads, calls);
+  }
+  if (!record(value) || value['version'] !== 1 || !Array.isArray(value['leads']) || !value['leads'].every(isLead) || !record(value['calls']) || !Array.isArray(value['searches']) || !value['searches'].every(isSearch)) throw new Error("Keine gültige LocalLift-Sicherung oder frühere leads.json-Datei.");
+  const restored = loadWorkspace({ getItem: (key) => key === KEY ? JSON.stringify(value) : null, setItem: () => {} });
+  if (Object.keys(restored.calls).length !== Object.keys(value['calls']).length) throw new Error("Ungültige Gesprächsdaten; Import nicht ausgeführt.");
+  const deletedLeads = [...new Set([...(workspace.deletedLeads ?? []), ...(restored.deletedLeads ?? [])])];
+  const merged = mergeRemote({ ...workspace, deletedLeads }, restored.leads, restored.calls);
+  return { ...merged, leads: merged.leads.filter((lead) => !deletedLeads.includes(lead.id)),
+    calls: Object.fromEntries(Object.entries(merged.calls).filter(([id]) => !deletedLeads.includes(id))),
+    editedLeads: [...new Set([...(workspace.editedLeads ?? []), ...(restored.editedLeads ?? [])])],
+    dirty: [...new Set([...workspace.dirty, ...restored.dirty])].filter((id) => !deletedLeads.includes(id)),
+    searches: [...new Map([...workspace.searches, ...restored.searches].map((job) => [JSON.stringify(job), job])).values()],
   };
 }
 

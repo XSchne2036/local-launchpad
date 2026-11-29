@@ -15,4 +15,7 @@
 - [x] Alte Admin-Buttons ins Cockpit zurück (Suche, Batch, E-Mail-Batch, E-Mail, Kontakt speichern, Maps) und Popup-Blocker-Fehler bei Lovable-Buttons im Python-Admin behoben
 - [x] Status/Notizen im Cockpit zentral über das Backend speichern (wenn Backend läuft)
 
-- [ ] Python-Laufzeit ablösen: Suche in derselben TypeScript-Anwendung, ein Start, lokale Datenmigration und alle Cockpit-Aktionen erhalten
+- [x] Python-Laufzeit entfernt; gleicher Start und gleiches Cockpit, TypeScript-Suche, lokale JSON-Sicherung und Alt-Lead-Import; 26 Tests und Browserprüfung bestanden
+- [ ] Vorschau-Suche freischalten: Google verbunden; wartet auf LOCALLIFT_ADMIN_PASSWORD (sichere Eingabe wurde übersprungen), Google-Liveprüfung durch Nutzer
+- [ ] Automatischen E-Mail-Versand ersetzen: aktuell nur Mail-Client-Entwürfe; wartet auf Auswahl/Konfiguration eines Worker-kompatiblen Versanddienstes
+- [ ] Frühere Site-/Claim-/Versions-/Übersetzungs-/Tunnel-Sonderfunktionen: nicht portiert; Builder-Rückmeldungen/Hosting-Zugang fehlen, alte JSON-Dateien erhalten

@@ -1,52 +1,13 @@
-# LocalLift Backend
+# Frühere lokale Daten
 
-Python FastAPI Backend. Storage = JSON-Dateien in `data/`. Kein DB-Setup.
-Seiten-Erstellung via **Lovable API: Build with URL** (kein API-Key nötig).
+Das Python-Backend und sein altes HTML-Dashboard sind entfernt. Keine Python-Installation und kein zweiter Prozess sind mehr nötig.
 
-## Setup
+Start: `start.bat` im Projektstamm, Cockpit unter http://localhost:5000/admin. Auch `startbackend.bat` startet nur noch diese eine Anwendung.
 
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env
-# eintragen: GOOGLE_PLACES_API_KEY
-```
+Dieser Ordner bleibt zur verlustfreien Übernahme vorhandener Daten erhalten:
 
-**Google Places Key**: https://console.cloud.google.com → "Places API (New)" aktivieren → API Key.
-**Lovable Build with URL**: Der Backend-Button erzeugt einen Link wie `https://lovable.dev/?autosubmit=true#prompt=...`.
+- `data/leads.json` wird auf ausdrücklichen lokalen Abgleich in die neue lokale Sicherung übernommen. Alternativ im Cockpit über Daten importieren auswählen.
+- Vorhandene andere JSON-Dateien und `backend/.env` bleiben unberührt. Der bisherige private Google-Schlüssel aus `.env` kann weiterhin lokal verwendet werden.
+- Neue Konfiguration: `.env.local` im Projektstamm; neue Sicherung: `data.local/workspace.json`.
 
-## Starten (Port 8002, im LAN erreichbar)
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8002 --reload
-```
-
-- Lokal:    http://localhost:8002
-- Netzwerk: http://<deine-ip>:8002
-- Docs:     http://localhost:8002/docs
-
-## Workflow
-
-```bash
-# 1. Leads scrapen (ohne Website)
-curl -X POST "http://localhost:8002/scraper/run?query=Friseur%20in%20Berlin%20Mitte&region=DE"
-
-# 2. Lovable Build-URL für ein Lead erzeugen
-curl -X POST "http://localhost:8002/sites/generate/<LEAD_ID>?language=de"
-
-# 3. Bulk: Build-URLs für 5 nächste Leads
-curl -X POST "http://localhost:8002/sites/generate-batch?limit=5&language=de"
-
-# 4. Übersicht
-open http://localhost:8002/
-```
-
-## Cloudflare Tunnel (Kunden-Hosting)
-
-```bash
-cloudflared tunnel --url http://localhost:8002
-```
-
-→ liefert `*.trycloudflare.com` URL für den Kunden.
+Frühere SMTP-, Tunnel-, HTML-Site-, Übersetzungs- und Claim-Endpunkte wurden nicht portiert. Vollständiger Umfang und Grenzen stehen in der README im Projektstamm.

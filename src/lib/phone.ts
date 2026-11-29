@@ -1,5 +1,5 @@
 // Telefonnummern je Suchland: führende 0 -> Ländercode, wa.me nur Ziffern.
-// Spiegelt backend/app/phone.py – beide Tabellen gemeinsam pflegen.
+// Gemeinsame Tabelle fuer Cockpit, Suchdienst und importierte Alt-Daten.
 export type Country = { code: string; dial: string; name: string; trunk: string; flag: string };
 
 export const COUNTRIES: Country[] = [
