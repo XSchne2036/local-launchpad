@@ -1,5 +1,8 @@
 # Aktuelle Aufgaben
 
+- [x] Veröffentlichungsfehler „No such module assets/h3-v2“ diagnostiziert und vollständige Veröffentlichungskonfiguration wiederhergestellt; automatischer Build fehlerfrei, 42 Tests und Vorschau-Eingaben mit Neuladen geprüft.
+- [ ] Korrigierte Version auf locallift.mrermin.de live bestätigen — wartet auf „Publish changes“ durch den Nutzer; bisher veröffentlichter Stand liefert weiterhin HTTP 500.
+
 - [x] Cockpit gegen gesperrten Browserspeicher abgesichert, temporäre Datenhaltung kenntlich gemacht und Eintragsfehler isoliert; 42 Tests bestanden, ursprünglichen Absturz reproduziert und Offline-Eingaben, Sicherung, Suchpause sowie Navigation auf Desktop/Mobil ohne Absturz geprüft.
 
 - [x] Suchsitzungs-Cookie und Vorbereitung entfernt; Same-Origin-Schutz, Cooldown und Stundenlimit erhalten. 38 Tests bestanden; echte cookiefreie Suche mit 20 Treffern und Erhalt nach Neuladen geprüft.
