@@ -18,9 +18,16 @@ export type Lead = {
 export const MRERMIN_URL =
   (import.meta.env.VITE_MRERMIN_URL as string | undefined) ?? "https://mrermin.wasmer.app";
 
-export function lovablePrompt(l: Lead): string {
+export function lovablePrompt(l: Lead, locale: "en" | "de" = "en"): string {
+  if (locale === "en") return [
+    `Create a modern, mobile-first landing page in English for "${l.name}" (${l.category}) in ${l.city}.`,
+    `Address: ${l.address}. Phone: ${displayPhone(l.phone, l.region) || "unknown"}.`,
+    l.rating ? `Highlight the Google rating: ${l.rating} stars from ${l.rating_count ?? 0} reviews.` : "",
+    "Sections: cover, services, about us, reviews, opening hours, contact form, Google Maps embed, WhatsApp button.",
+    'Clearly label the page "Automatically generated preview website" with an "This is my business" button.',
+  ].filter(Boolean).join("\n");
   return [
-    `Erstelle eine moderne, mobile-first Landingpage für "${l.name}" (${l.category}) in ${l.city}.`,
+    `Erstelle eine moderne, mobile-first Landingpage auf Deutsch für "${l.name}" (${l.category}) in ${l.city}.`,
     `Adresse: ${l.address}. Telefon: ${displayPhone(l.phone, l.region) || "unbekannt"}.`,
     l.rating ? `Google-Bewertung: ${l.rating} ★ aus ${l.rating_count ?? 0} Bewertungen – hervorheben.` : "",
     "Abschnitte: Hero, Leistungen, Über uns, Bewertungen, Öffnungszeiten, Kontaktformular, Google-Maps-Einbettung, WhatsApp-Button.",
@@ -28,10 +35,10 @@ export function lovablePrompt(l: Lead): string {
   ].filter(Boolean).join("\n");
 }
 
-export const lovableBuildUrl = (l: Lead) =>
-  `https://lovable.dev/?autosubmit=true#prompt=${encodeURIComponent(lovablePrompt(l))}`;
+export const lovableBuildUrl = (l: Lead, locale: "en" | "de" = "en") =>
+  `https://lovable.dev/?autosubmit=true#prompt=${encodeURIComponent(lovablePrompt(l, locale))}`;
 
-export function mrerminBuildUrl(l: Lead): string {
+export function mrerminBuildUrl(l: Lead, locale: "en" | "de" = "en"): string {
   const p = new URLSearchParams({
     type: "business",
     name: l.name,
@@ -41,13 +48,14 @@ export function mrerminBuildUrl(l: Lead): string {
     phone: displayPhone(l.phone, l.region),
     source: "locallift",
     lead: l.id,
+    language: locale,
   });
   return `${MRERMIN_URL}/onboarding?${p.toString()}`;
 }
 
-export function mailtoUrl(l: Lead): string {
-  const subject = `Ihre neue Webseite – ${l.name}`;
-  const body = `Hallo,\n\nwir haben kostenlos eine moderne Vorschau-Webseite für ${l.name} erstellt. Gerne zeige ich sie Ihnen.\n\nMit freundlichen Grüßen`;
+export function mailtoUrl(l: Lead, locale: "en" | "de" = "en"): string {
+  const subject = locale === "de" ? `Ihre neue Webseite – ${l.name}` : `Your new website – ${l.name}`;
+  const body = locale === "de" ? `Hallo,\n\nwir haben kostenlos eine moderne Vorschau-Webseite für ${l.name} erstellt. Gerne zeige ich sie Ihnen.\n\nMit freundlichen Grüßen` : `Hello,\n\nwe have created a free, modern preview website for ${l.name}. I'd be happy to show it to you.\n\nKind regards`;
   return `mailto:${l.email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 

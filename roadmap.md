@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Gesamte vorhandene Oberfläche Deutsch/Englisch, Englisch als Standard, offline-sicherer Sprachumschalter, lokalisierte Leitfäden, Nachrichten und Builder-/E-Mail-Entwürfe; 46 Tests und Desktop-/Mobilprüfung mit erhaltenen Kundendaten, Neuladen und Offline-Sprachwechsel bestanden.
+
 - [x] Veröffentlichungsfehler „No such module assets/h3-v2“ diagnostiziert und vollständige Veröffentlichungskonfiguration wiederhergestellt; automatischer Build fehlerfrei, 42 Tests und Vorschau-Eingaben mit Neuladen geprüft.
 - [ ] Korrigierte Version auf locallift.mrermin.de live bestätigen — wartet auf „Publish changes“ durch den Nutzer; bisher veröffentlichter Stand liefert weiterhin HTTP 500.
 

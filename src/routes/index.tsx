@@ -1,4 +1,6 @@
+import { t, useI18n } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { LanguageSwitch } from "@/components/language-switch";
 import heroBg from "@/assets/hero-bg.jpg";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +16,10 @@ export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
-      { title: "LocalLift — Automatische Webseiten für lokale Unternehmen" },
-      { name: "description", content: "Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI." },
-      { property: "og:title", content: "LocalLift — Automatische Webseiten für lokale Unternehmen" },
-      { property: "og:description", content: "Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI." },
+      { title: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
+      { name: "description", content: t("Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI.") },
+      { property: "og:title", content: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
+      { property: "og:description", content: t("Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI.") },
       { property: "og:url", content: "https://webseitenmacher.lovable.app/" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  const { t } = useI18n();
   return (
     <div id="top" className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <Nav />
@@ -59,24 +62,26 @@ function Landing() {
 }
 
 function Nav() {
+  const { t } = useI18n();
   return (
     <header className="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-background/60 border-b border-border">
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
         <a href="#top" onClick={scrollTo("top")} className="flex items-center gap-2 font-display font-bold text-lg">
           <span className="size-7 rounded-lg bg-gradient-primary shadow-glow grid place-items-center">
             <MapPin className="size-4 text-primary-foreground" />
           </span>
           LocalLift
         </a>
-        <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
-          <a href="#how" onClick={scrollTo("how")} className="hover:text-foreground transition">So funktioniert's</a>
+        <nav className="hidden lg:flex items-center gap-4 text-sm text-muted-foreground">
+          <a href="#how" onClick={scrollTo("how")} className="hover:text-foreground transition">{t("So funktioniert's")}</a>
           <a href="#features" onClick={scrollTo("features")} className="hover:text-foreground transition">Features</a>
-          <a href="#pricing" onClick={scrollTo("pricing")} className="hover:text-foreground transition">Preise</a>
-          <a href="#languages" onClick={scrollTo("languages")} className="hover:text-foreground transition">Sprachen</a>
+          <a href="#pricing" onClick={scrollTo("pricing")} className="hover:text-foreground transition">{t("Preise")}</a>
+          <a href="#languages" onClick={scrollTo("languages")} className="hover:text-foreground transition">{t("Sprachen")}</a>
         </nav>
-        <div className="flex items-center gap-3">
-          <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground transition hidden sm:block">Akquise-Cockpit</Link>
-          <Button asChild><Link to="/admin">Admin öffnen</Link></Button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground transition hidden xl:block">{t("Akquise-Cockpit")}</Link>
+          <Button asChild><Link to="/admin">{t("Admin öffnen")}</Link></Button>
         </div>
       </div>
     </header>
@@ -84,6 +89,7 @@ function Nav() {
 }
 
 function Hero() {
+  const { t } = useI18n();
   return (
     <section className="relative pt-40 pb-32 px-6">
       <img
@@ -99,23 +105,19 @@ function Hero() {
       <div className="max-w-5xl mx-auto text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-card/40 backdrop-blur text-xs text-muted-foreground mb-8">
           <span className="size-1.5 rounded-full bg-accent animate-pulse-glow" />
-          Vollautomatisch · KI-generiert · DSGVO-konform
-        </div>
+          {t("Vollautomatisch · KI-generiert · DSGVO-konform")}</div>
         <h1 className="text-5xl md:text-7xl font-bold leading-[1.05] tracking-tight">
-          Webseiten für Unternehmen,<br />
-          <span className="text-gradient">die noch keine haben.</span>
+          {t("Webseiten für Unternehmen,")}<br />
+          <span className="text-gradient">{t("die noch keine haben.")}</span>
         </h1>
         <p className="mt-7 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
-          Wir scannen Google Maps, finden lokale Unternehmen ohne Online-Auftritt und
-          erstellen automatisch moderne, SEO-optimierte Landingpages — bereit zum Claimen.
-        </p>
+          {t("Wir scannen Google Maps, finden lokale Unternehmen ohne Online-Auftritt und erstellen automatisch moderne, SEO-optimierte Landingpages — bereit zum Claimen.")}</p>
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
           <Button asChild className="group"><Link to="/admin">
-            Jetzt starten <ArrowRight className="size-4 group-hover:translate-x-1 transition" />
+            {t("Jetzt starten")}<ArrowRight className="size-4 group-hover:translate-x-1 transition" />
           </Link></Button>
           <Button variant="outline" asChild><Link to="/admin">
-            Beispielleads ansehen
-          </Link></Button>
+            {t("Beispielleads ansehen")}</Link></Button>
         </div>
 
         <div className="mt-20 relative">
@@ -128,10 +130,11 @@ function Hero() {
 }
 
 function DashboardMock() {
+  const { t } = useI18n();
   const sites = [
     { name: "Friseur Müller", city: "Berlin", status: "Live", color: "bg-accent" },
-    { name: "Pizzeria Roma", city: "München", status: "Generiert", color: "bg-primary" },
-    { name: "Auto Schmidt", city: "Hamburg", status: "Claim offen", color: "bg-muted-foreground" },
+    { name: "Pizzeria Roma", city: "München", status: t("Generiert"), color: "bg-primary" },
+    { name: "Auto Schmidt", city: "Hamburg", status: t("Claim offen"), color: "bg-muted-foreground" },
     { name: "Dr. Weber Praxis", city: "Köln", status: "Live", color: "bg-accent" },
   ];
   return (
@@ -143,7 +146,7 @@ function DashboardMock() {
           <div className="size-3 rounded-full bg-primary/60" />
         </div>
         <div className="text-xs text-muted-foreground">app.locallift.io</div>
-        <div className="text-xs px-2 py-1 rounded-md bg-secondary text-muted-foreground">128 Sites</div>
+        <div className="text-xs px-2 py-1 rounded-md bg-secondary text-muted-foreground">{t("128 Sites")}</div>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         {sites.map((s) => (
@@ -166,12 +169,12 @@ function DashboardMock() {
 }
 
 function LogosStrip() {
-  const items = ["Friseure", "Restaurants", "Handwerker", "Zahnärzte", "Werkstätten", "Cafés", "Boutiquen"];
+  const { t } = useI18n();
+  const items = [t("Friseure"), t("Restaurants"), t("Handwerker"), t("Zahnärzte"), t("Werkstätten"), t("Cafés"), t("Boutiquen")];
   return (
     <section className="py-16 px-6 border-y border-border">
       <p className="text-center text-xs uppercase tracking-widest text-muted-foreground mb-8">
-        Funktioniert für jede lokale Branche
-      </p>
+        {t("Funktioniert für jede lokale Branche")}</p>
       <div className="max-w-5xl mx-auto flex flex-wrap justify-center gap-x-12 gap-y-4">
         {items.map((i) => (
           <span key={i} className="font-display text-xl text-muted-foreground/60 hover:text-foreground transition">{i}</span>
@@ -182,17 +185,18 @@ function LogosStrip() {
 }
 
 function HowItWorks() {
+  const { t } = useI18n();
   const steps = [
-    { icon: MapPin, title: "Scannen", text: "Google Maps Scraper findet lokale Unternehmen ohne eigene Website in jeder Stadt." },
-    { icon: Sparkles, title: "Generieren", text: "KI erstellt moderne Landingpage mit Hero, Leistungen, Bewertungen & Kontaktformular." },
-    { icon: ShieldCheck, title: "Claimen", text: "Geschäftsinhaber meldet sich mit Google an und übernimmt die Seite in unter einer Minute." },
+    { icon: MapPin, title: t("Scannen"), text: t("Google Maps Scraper findet lokale Unternehmen ohne eigene Website in jeder Stadt.") },
+    { icon: Sparkles, title: t("Generieren"), text: t("KI erstellt moderne Landingpage mit Hero, Leistungen, Bewertungen & Kontaktformular.") },
+    { icon: ShieldCheck, title: t("Claimen"), text: t("Geschäftsinhaber meldet sich mit Google an und übernimmt die Seite in unter einer Minute.") },
   ];
   return (
     <section id="how" className="py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-20">
-          <div className="text-sm text-accent uppercase tracking-widest mb-3">So funktioniert's</div>
-          <h2 className="text-4xl md:text-5xl font-bold">Drei Schritte, voll automatisch.</h2>
+          <div className="text-sm text-accent uppercase tracking-widest mb-3">{t("So funktioniert's")}</div>
+          <h2 className="text-4xl md:text-5xl font-bold">{t("Drei Schritte, voll automatisch.")}</h2>
         </div>
         <div className="grid md:grid-cols-3 gap-6">
           {steps.map((s, i) => (
@@ -212,20 +216,21 @@ function HowItWorks() {
 }
 
 function Features() {
+  const { t } = useI18n();
   const features = [
-    { icon: Bot, title: "KI-Content", text: "Hero, About, Leistungen & SEO-Texte automatisch generiert." },
-    { icon: Globe, title: "Eigene Subdomain", text: "Jede Seite läuft auf firma.locallift.io oder Custom Domain." },
-    { icon: Lock, title: "Lead Lock", text: "Eingehende Anfragen werden bis zum Claim sicher gespeichert." },
-    { icon: LineChart, title: "Admin Dashboard", text: "Alle Sites, Claims, Leads & Conversions auf einen Blick." },
-    { icon: Zap, title: "Blitzschnell", text: "Statische Generierung, Edge-Deployment, < 1s Ladezeit." },
-    { icon: Rocket, title: "Auto SEO", text: "Schema.org, hreflang, Sitemaps & Meta-Tags automatisch." },
+    { icon: Bot, title: t("KI-Content"), text: t("Hero, About, Leistungen & SEO-Texte automatisch generiert.") },
+    { icon: Globe, title: t("Eigene Subdomain"), text: t("Jede Seite läuft auf firma.locallift.io oder Custom Domain.") },
+    { icon: Lock, title: "Lead Lock", text: t("Eingehende Anfragen werden bis zum Claim sicher gespeichert.") },
+    { icon: LineChart, title: "Admin Dashboard", text: t("Alle Sites, Claims, Leads & Conversions auf einen Blick.") },
+    { icon: Zap, title: t("Blitzschnell"), text: t("Statische Generierung, Edge-Deployment, < 1s Ladezeit.") },
+    { icon: Rocket, title: "Auto SEO", text: t("Schema.org, hreflang, Sitemaps & Meta-Tags automatisch.") },
   ];
   return (
     <section id="features" className="py-32 px-6 bg-card/20 border-y border-border">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-20">
           <div className="text-sm text-accent uppercase tracking-widest mb-3">Features</div>
-          <h2 className="text-4xl md:text-5xl font-bold">Alles, was eine lokale Seite braucht.</h2>
+          <h2 className="text-4xl md:text-5xl font-bold">{t("Alles, was eine lokale Seite braucht.")}</h2>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           {features.map((f) => (
@@ -244,21 +249,19 @@ function Features() {
 }
 
 function Multilingual() {
+  const { t } = useI18n();
   const langs = [
-    { flag: "🇩🇪", name: "Deutsch", url: "/de/" },
-    { flag: "🇬🇧", name: "English", url: "/en/" },
-    { flag: "🇮🇩", name: "Indonesia", url: "/id/" },
+    { flag: "🇩🇪", name: "Deutsch", url: "DE" },
+    { flag: "🇬🇧", name: "English", url: "EN" },
   ];
   return (
     <section id="languages" className="py-32 px-6">
       <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-12 items-center">
         <div>
           <Languages className="size-10 text-accent mb-5" />
-          <h2 className="text-4xl md:text-5xl font-bold mb-5">Drei Sprachen.<br />Ein System.</h2>
+          <h2 className="text-4xl md:text-5xl font-bold mb-5">{t("Zwei Sprachen.")}<br />{t("Ein System.")}</h2>
           <p className="text-muted-foreground text-lg">
-            Automatische Spracherkennung, lokalisierte SEO, kulturell angepasste KI-Texte.
-            Erweiterbar für jeden weiteren Markt.
-          </p>
+            {t("Deutsch und Englisch. Englisch als Standard, jederzeit umschaltbar.")}</p>
         </div>
         <div className="space-y-3">
           {langs.map((l) => (
@@ -280,36 +283,37 @@ function Multilingual() {
 }
 
 function Pricing() {
+  const { t } = useI18n();
   return (
     <section id="pricing" className="py-32 px-6">
       <div className="max-w-5xl mx-auto">
         <div className="text-center mb-16">
-          <div className="text-sm text-accent uppercase tracking-widest mb-3">Preise</div>
-          <h2 className="text-4xl md:text-5xl font-bold">Fair. Einfach. Direkt.</h2>
+          <div className="text-sm text-accent uppercase tracking-widest mb-3">{t("Preise")}</div>
+          <h2 className="text-4xl md:text-5xl font-bold">{t("Fair. Einfach. Direkt.")}</h2>
         </div>
         <div className="grid md:grid-cols-2 gap-6">
           <div className="p-8 rounded-2xl border border-border bg-card/40">
             <div className="text-sm text-muted-foreground mb-2">Free</div>
             <div className="text-5xl font-bold mb-1">0€</div>
-            <div className="text-sm text-muted-foreground mb-6">für immer</div>
+            <div className="text-sm text-muted-foreground mb-6">{t("für immer")}</div>
             <ul className="space-y-3 text-sm mb-8">
-              {["Vollständige Webseite", "Lead-Formular", "Subdomain", "Mit Powered-by Badge"].map(x => (
+              {[t("Vollständige Webseite"), t("Lead-Formular"), "Subdomain", t("Mit Powered-by Badge")].map(x => (
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
-            <Button variant="outline" className="w-full" asChild><Link to="/admin">Kostenlos starten</Link></Button>
+            <Button variant="outline" className="w-full" asChild><Link to="/admin">{t("Kostenlos starten")}</Link></Button>
           </div>
           <div className="p-8 rounded-2xl border-2 border-primary/60 bg-card shadow-glow relative">
-            <div className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-gradient-primary text-primary-foreground text-xs font-medium">Empfohlen</div>
+            <div className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-gradient-primary text-primary-foreground text-xs font-medium">{t("Empfohlen")}</div>
             <div className="text-sm text-accent mb-2">Pro</div>
             <div className="text-5xl font-bold mb-1">5€</div>
-            <div className="text-sm text-muted-foreground mb-6">einmalig</div>
+            <div className="text-sm text-muted-foreground mb-6">{t("einmalig")}</div>
             <ul className="space-y-3 text-sm mb-8">
-              {["Alles aus Free", "Branding entfernen", "Eigene Domain", "Prioritäts-Support"].map(x => (
+              {[t("Alles aus Free"), t("Branding entfernen"), t("Eigene Domain"), t("Prioritäts-Support")].map(x => (
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
-            <a href="mailto:hello@locallift.io?subject=Pro%20freischalten" className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">Pro freischalten</a>
+            <a href={`mailto:hello@locallift.io?subject=${encodeURIComponent(t("Pro freischalten"))}`} className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">{t("Pro freischalten")}</a>
           </div>
         </div>
       </div>
@@ -318,6 +322,7 @@ function Pricing() {
 }
 
 function CTA() {
+  const { t } = useI18n();
   return (
     <section className="py-32 px-6">
       <div className="max-w-4xl mx-auto text-center relative p-16 rounded-3xl border border-border bg-card/60 backdrop-blur overflow-hidden">
@@ -326,12 +331,11 @@ function CTA() {
           <div className="flex justify-center gap-1 mb-6">
             {[1,2,3,4,5].map(i => <Star key={i} className="size-5 fill-accent text-accent" />)}
           </div>
-          <h2 className="text-4xl md:text-5xl font-bold mb-5">Bereit, dein Stadtviertel<br />online zu bringen?</h2>
+          <h2 className="text-4xl md:text-5xl font-bold mb-5">{t("Bereit, dein Stadtviertel")}<br />{t("online zu bringen?")}</h2>
           <p className="text-muted-foreground text-lg mb-8 max-w-xl mx-auto">
-            Starte den ersten automatischen Scan und sieh in 60 Sekunden die ersten generierten Seiten.
-          </p>
+            {t("Starte den ersten automatischen Scan und sieh in 60 Sekunden die ersten generierten Seiten.")}</p>
           <Button asChild><Link to="/admin">
-            Demo starten <ArrowRight className="size-4" />
+            {t("Demo starten")}<ArrowRight className="size-4" />
           </Link></Button>
         </div>
       </div>
@@ -340,6 +344,7 @@ function CTA() {
 }
 
 function Footer() {
+  const { t } = useI18n();
   return (
     <footer className="py-12 px-6 border-t border-border">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
@@ -351,9 +356,9 @@ function Footer() {
           <span>© 2026</span>
         </div>
         <div className="flex gap-6">
-          <a href="/impressum" className="hover:text-foreground transition">Impressum</a>
-          <a href="/datenschutz" className="hover:text-foreground transition">Datenschutz</a>
-          <a href="/agb" className="hover:text-foreground transition">AGB</a>
+          <a href="/impressum" className="hover:text-foreground transition">{t("Impressum")}</a>
+          <a href="/datenschutz" className="hover:text-foreground transition">{t("Datenschutz")}</a>
+          <a href="/agb" className="hover:text-foreground transition">{t("AGB")}</a>
         </div>
       </div>
     </footer>

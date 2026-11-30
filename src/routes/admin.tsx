@@ -1,3 +1,5 @@
+import { t, useI18n } from "@/lib/i18n";
+import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,10 +18,10 @@ export const Route = createFileRoute("/admin")({
   component: CallCenter,
   head: () => ({
     meta: [
-      { title: "Akquise-Cockpit — LocalLift" },
-      { name: "description", content: "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." },
-      { property: "og:title", content: "Akquise-Cockpit — LocalLift" },
-      { property: "og:description", content: "Leads anrufen, anschreiben und Webseiten mit Lovable oder MrErmin bauen." },
+      { title: t("Akquise-Cockpit — LocalLift") },
+      { name: "description", content: t("Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen.") },
+      { property: "og:title", content: t("Akquise-Cockpit — LocalLift") },
+      { property: "og:description", content: t("Leads anrufen, anschreiben und Webseiten mit Lovable oder MrErmin bauen.") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -44,6 +46,7 @@ const OBJECTIONS: { q: string; a: string }[] = [
 ];
 
 function CallCenter() {
+  const { t, locale } = useI18n();
   const searchPlaces = useServerFn(runPlacesSearch);
   const syncFile = useServerFn(syncWorkspaceFile);
   const cooldown = useSearchCooldown();
@@ -102,12 +105,12 @@ function CallCenter() {
   const [editing, setEditing] = useState<Lead | null>(null);
 
   const remove = (lead: Lead) => {
-    if (!confirm(`„${lead.name}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt.`)) return;
+    if (!confirm(t("„{0}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt.", [lead.name]))) return;
     persist(deleteLead(workspaceRef.current, lead.id));
     setBatch((items) => items.filter((l) => l.id !== lead.id));
     if (activeId === lead.id) setActiveId("");
     if (editing?.id === lead.id) setEditing(null);
-    setMsg({ text: `${lead.name} aus der lokalen Liste gelöscht.`, ok: true });
+    setMsg({ text: t("{0} aus der lokalen Liste gelöscht.", [lead.name]), ok: true });
   };
 
   const saveEdit = (form: HTMLFormElement) => {
@@ -123,7 +126,7 @@ function CallCenter() {
     persist(editLead(workspaceRef.current, lead));
     setBatch((items) => items.map((l) => l.id === lead.id ? lead : l));
     setEditing(null);
-    setMsg({ text: `${lead.name} lokal geändert.`, ok: true });
+    setMsg({ text: t("{0} lokal geändert.", [lead.name]), ok: true });
   };
   const sync = async () => {
     setBusy(true);
@@ -135,29 +138,29 @@ function CallCenter() {
         const current = workspaceRef.current;
         const next = importWorkspaceFile(current, result.workspace);
         persist({ ...next, dirty: current.dirty.filter((id) => current.calls[id] !== snapshot.calls[id]) });
-        setMsg({ text: `${next.leads.length} Leads lokal abgeglichen und in einer Datei gesichert.`, ok: true });
+        setMsg({ text: t("{0} Leads lokal abgeglichen und in einer Datei gesichert.", [next.leads.length]), ok: true });
       } else {
-        setMsg({ text: "Daten bleiben in diesem Browser gespeichert. Sicherung für einen anderen Laptop herunterladen; keine zentrale Cloud-Datei.", ok: true });
+        setMsg({ text: t("Daten bleiben in diesem Browser gespeichert. Sicherung für einen anderen Laptop herunterladen; keine zentrale Cloud-Datei."), ok: true });
       }
     } catch (error) {
-      setMsg({ text: `${error instanceof Error ? error.message : "Keine Verbindung."} Änderungen bleiben lokal gespeichert; nichts wird automatisch wiederholt.`, ok: false });
+      setMsg({ text: t("{0} Änderungen bleiben lokal gespeichert; nichts wird automatisch wiederholt.", [error instanceof Error ? t(error.message) : t("Keine Verbindung.")]), ok: false });
     } finally { setBusy(false); }
   };
 
   const runScraper = async (queued?: SearchJob) => {
     if (searchPending.current) return;
     const job = queued ?? { query: sq.trim(), region: sRegion, pages, noWeb };
-    if (!job.query) { setMsg({ text: "Bitte Suchbegriff eingeben, z. B. „Friseur in Berlin“.", ok: false }); return; }
+    if (!job.query) { setMsg({ text: t("Bitte Suchbegriff eingeben, z. B. „Friseur in Berlin“."), ok: false }); return; }
     if (!navigator.onLine) {
       persist(queueSearch(workspaceRef.current, job));
-      setMsg({ text: "Offline: Suchauftrag gespeichert. Keine neuen Google-Treffer abgerufen; vorhandene Leads bleiben verfügbar.", ok: false });
+      setMsg({ text: t("Offline: Suchauftrag gespeichert. Keine neuen Google-Treffer abgerufen; vorhandene Leads bleiben verfügbar."), ok: false });
       return;
     }
     searchPending.current = true;
     try {
       if (!await cooldown.acquire()) return;
       persist(queueSearch(workspaceRef.current, job));
-      setBusy(true); setMsg({ text: "Suche läuft…", ok: true });
+      setBusy(true); setMsg({ text: t("Suche läuft…"), ok: true });
       const result = await searchPlaces({ data: job });
       if (!result.ok) {
         if (result.code === "cooldown" || result.code === "quota") cooldown.deferUntil(result.retryAt);
@@ -166,9 +169,9 @@ function CallCenter() {
       const next = mergeRemote(workspaceRef.current, result.leads, {});
       persist({ ...next, searches: result.quota ? next.searches : next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
       if (result.quota) cooldown.deferUntil(result.quota.retryAt);
-      setMsg({ text: `${result.total} gefunden, ${result.leads.length} passende Leads. Ergebnisse lokal gespeichert.${result.quota ? " Stundenlimit erreicht (10 von 10 Google-Abfragen); weitere Seiten nicht abgerufen. Suchauftrag bleibt gespeichert." : ""}`, ok: !result.quota });
+      setMsg({ text: t("{0} gefunden, {1} passende Leads. Ergebnisse lokal gespeichert.{2}", [result.total, result.leads.length, result.quota ? t(" Stundenlimit erreicht (10 von 10 Google-Abfragen); weitere Seiten nicht abgerufen. Suchauftrag bleibt gespeichert.") : ""]), ok: !result.quota });
     } catch (error) {
-      setMsg({ text: `${error instanceof Error ? error.message : "Suche nicht ausgeführt."} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.`, ok: false });
+      setMsg({ text: t("{0} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.", [error instanceof Error ? t(error.message) : t("Suche nicht ausgeführt.")]), ok: false });
     } finally { searchPending.current = false; setBusy(false); }
   };
 
@@ -183,29 +186,29 @@ function CallCenter() {
     if (!lead.name) return;
     persist({ ...workspaceRef.current, leads: [...workspaceRef.current.leads, lead] });
     setActiveId(lead.id); setManual(false);
-    setMsg({ text: `${lead.name} lokal angelegt.`, ok: true });
+    setMsg({ text: t("{0} lokal angelegt.", [lead.name]), ok: true });
   };
 
   const startBatch = () => {
     const next = visible.filter((l) => (state[l.id]?.status ?? "new") === "new").slice(0, 5);
-    if (!next.length) { setMsg({ text: "Keine neuen Leads für einen Batch.", ok: false }); return; }
+    if (!next.length) { setMsg({ text: t("Keine neuen Leads für einen Batch."), ok: false }); return; }
     setBatch(next);
-    setMsg({ text: `${next.length} Leads bereit – unten pro Lead auf „Lovable“ oder „MrErmin“ klicken.`, ok: true });
+    setMsg({ text: t("{0} Leads bereit – unten pro Lead auf „Lovable“ oder „MrErmin“ klicken.", [next.length]), ok: true });
   };
 
   const batchMail = () => {
     const recipients = visible.filter((lead) => lead.email).slice(0, 10);
     setMailBatch(recipients);
-    setMsg({ text: recipients.length ? `${recipients.length} E-Mail-Entwürfe vorbereitet. Noch nichts versendet.` : "Keine Leads mit E-Mail-Adresse für diese Auswahl.", ok: recipients.length > 0 });
+    setMsg({ text: recipients.length ? t("{0} E-Mail-Entwürfe vorbereitet. Noch nichts versendet.", [recipients.length]) : t("Keine Leads mit E-Mail-Adresse für diese Auswahl."), ok: recipients.length > 0 });
   };
 
   const importFile = async (file: File) => {
     try {
-      if (file.size > 20000000) throw new Error("Datei zu groß (maximal 20 MB).");
+      if (file.size > 20000000) throw new Error(t("Datei zu groß (maximal 20 MB)."));
       const next = importWorkspaceFile(workspaceRef.current, JSON.parse(await file.text()));
       persist(next);
-      setMsg({ text: `${next.leads.length} Leads nach Import verfügbar. Lokale Änderungen bleiben erhalten.`, ok: true });
-    } catch (error) { setMsg({ text: error instanceof Error ? error.message : "Import nicht ausgeführt.", ok: false }); }
+      setMsg({ text: t("{0} Leads nach Import verfügbar. Lokale Änderungen bleiben erhalten.", [next.leads.length]), ok: true });
+    } catch (error) { setMsg({ text: error instanceof Error ? error.message : t("Import nicht ausgeführt."), ok: false }); }
   };
 
   const visible = useMemo(() => leads.filter((l) => {
@@ -223,47 +226,48 @@ function CallCenter() {
       <header className="border-b border-border bg-card/40 backdrop-blur">
         <div className="max-w-7xl mx-auto px-6 min-h-16 py-3 grid grid-cols-[auto_minmax(0,1fr)] sm:flex items-center sm:justify-between gap-x-4 gap-y-1">
           <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> LocalLift</Link>
-          <h1 className="font-display font-bold text-lg min-w-0 break-words">Akquise-Cockpit</h1>
-          <span className="text-xs text-muted-foreground col-span-2 sm:ml-auto">{online ? "Lokale Verwaltung" : "Offline · Lokale Verwaltung"}</span>
+          <h1 className="font-display font-bold text-lg min-w-0 break-words">{t("Akquise-Cockpit")}</h1>
+          <LanguageSwitch />
+          <span className="text-xs text-muted-foreground col-span-2 sm:ml-auto">{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</span>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
-        {storageWarning && <p role="alert" className="text-sm text-destructive">Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.</p>}
+        {storageWarning && <p role="alert" className="text-sm text-destructive">{t("Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.")}</p>}
         <div className="flex flex-wrap gap-2 items-center">
-          <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> Lokal abgleichen{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
-          <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> Sicherung herunterladen</Button>
-          <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> Daten importieren</Button>
-          <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label="Sicherung importieren" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
-          <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> Lead anlegen</Button>
-          <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} Beispieldaten · {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} gespeicherte Leads</span>
+          <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
+          <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
+          <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> {t("Daten importieren")}</Button>
+          <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label={t("Sicherung importieren")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
+          <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> {t("Lead anlegen")}</Button>
+          <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} {t("Beispieldaten ·")} {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} {t("gespeicherte Leads")}</span>
         </div>
         {manual && <form onSubmit={(e) => { e.preventDefault(); addManual(e.currentTarget); }} className="space-y-3 border-y border-border py-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {([["name", "Firmenname"], ["category", "Branche"], ["city", "Stadt"], ["address", "Adresse"], ["phone", "Telefon"], ["email", "E-Mail-Adresse"]] as const).map(([key, label]) => <input key={key} name={key} aria-label={label} placeholder={label} required={key === "name"} type={key === "email" ? "email" : "text"} className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm" />)}
+            {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <input key={key} name={key} aria-label={label} placeholder={label} required={key === "name"} type={key === "email" ? "email" : "text"} className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm" />)}
           </div>
-          <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">Land: {findCountry(sRegion)?.name}</span><Button type="submit">Lokal speichern</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>Abbrechen</Button></div>
+          <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
         <section className="border-y border-border py-4 space-y-3">
-          <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> Leads finden</div>
+          <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
-            <input aria-label="Suchbegriff" value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder="z. B. Friseur in Berlin Mitte" className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-            <select aria-label="Suchland" value={sRegion} onChange={(e) => setSRegion(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name} (+{c.dial})</option>)}
+            <input aria-label={t("Suchbegriff")} value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder={t("z. B. Friseur in Berlin Mitte")} className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <select aria-label={t("Suchland")} value={sRegion} onChange={(e) => setSRegion(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
             </select>
-            <label className="text-sm flex items-center gap-1">Seiten <input aria-label="Seiten" type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
-            <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> nur ohne Website</label>
-            <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? "Bitte warten…" : online && cooldown.seconds > 0 ? `Suchen in ${cooldown.seconds >= 60 ? `${Math.ceil(cooldown.seconds / 60)} min` : `${cooldown.seconds}s`}` : "Suchen"}</Button>
-            <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> Batch: 5 Leads bauen</Button>
-            <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> E-Mail-Batch (10)</Button>
+            <label className="text-sm flex items-center gap-1">{t("Seiten")}<input aria-label={t("Seiten")} type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
+            <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> {t("nur ohne Website")}</label>
+            <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? t("Bitte warten…") : online && cooldown.seconds > 0 ? t("Suchen in {0}", [cooldown.seconds >= 60 ? `${Math.ceil(cooldown.seconds / 60)} min` : `${cooldown.seconds}s`]) : t("Suchen")}</Button>
+            <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> {t("Batch: 5 Leads bauen")}</Button>
+            <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> {t("E-Mail-Batch (10)")}</Button>
           </div>
-          {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
-          {mailBatch.length > 0 && <ul className="space-y-2">{mailBatch.map((lead) => <li key={lead.id} className="flex flex-wrap gap-3 text-sm"><span>{lead.name}</span><a href={mailtoUrl(lead)} className="text-primary underline">E-Mail-Entwurf öffnen</a></li>)}</ul>}
+          {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{t(msg.text)}</p>}
+          {mailBatch.length > 0 && <ul className="space-y-2">{mailBatch.map((lead) => <li key={lead.id} className="flex flex-wrap gap-3 text-sm"><span>{lead.name}</span><a href={mailtoUrl(lead, locale)} className="text-primary underline">{t("E-Mail-Entwurf öffnen")}</a></li>)}</ul>}
           {workspace.searches.length > 0 && <ul className="space-y-2">
             {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
-              <span>Offener Suchauftrag: {job.query} · {job.region}</span>
-              <Button size="sm" variant="outline" disabled={busy || (online && cooldown.seconds > 0)} onClick={() => void runScraper(job)}><RefreshCw /> Erneut suchen</Button>
-              <Button size="icon" variant="ghost" disabled={busy} title="Suchauftrag entfernen" aria-label="Suchauftrag entfernen" onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
+              <span>{t("Offener Suchauftrag:")} {job.query} · {job.region}</span>
+              <Button size="sm" variant="outline" disabled={busy || (online && cooldown.seconds > 0)} onClick={() => void runScraper(job)}><RefreshCw /> {t("Erneut suchen")}</Button>
+              <Button size="icon" variant="ghost" disabled={busy} title={t("Suchauftrag entfernen")} aria-label={t("Suchauftrag entfernen")} onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
             </li>)}
           </ul>}
           {batch.length > 0 && (
@@ -271,8 +275,8 @@ function CallCenter() {
               {batch.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 truncate font-medium">{l.name}</span>
-                  <a href={lovableBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lovable</a>
-                  <a href={mrerminBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="text-primary underline">MrErmin</a>
+                  <a href={lovableBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lovable</a>
+                  <a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="text-primary underline">MrErmin</a>
                 </li>
               ))}
             </ul>
@@ -283,7 +287,7 @@ function CallCenter() {
           {counts.map((c) => (
             <Button variant="ghost" key={c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
               className={`h-auto flex-col items-start gap-0 rounded-xl border px-3 py-2 text-left transition ${statusFilter === c.id ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:bg-card"}`}>
-              <div className="text-xs text-muted-foreground">{c.label}</div>
+              <div className="text-xs text-muted-foreground">{t(c.label)}</div>
               <div className="text-xl font-bold">{c.n}</div>
             </Button>
           ))}
@@ -292,17 +296,17 @@ function CallCenter() {
         <div className="flex flex-wrap gap-3 items-center">
           <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
             <Search className="size-4 text-muted-foreground shrink-0" />
-            <input aria-label="Suche" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, Stadt, Branche" className="bg-transparent outline-hidden text-sm w-full" />
+            <input aria-label={t("Suche")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Name, Stadt, Branche")} className="bg-transparent outline-hidden text-sm w-full" />
           </label>
-          <select aria-label="Land" value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
-            <option value="all">Alle Länder</option>
-            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {c.name} (+{c.dial})</option>)}
+          <select aria-label={t("Land")} value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            <option value="all">{t("Alle Länder")}</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
           </select>
         </div>
 
         <div className="grid lg:grid-cols-[minmax(0,1fr)_420px] gap-6">
           <ul className="space-y-2">
-            {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">Keine Leads für diese Auswahl.</li>}
+            {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
             {visible.map((l) => {
               const st = state[l.id]?.status ?? "new";
               const wa = whatsappUrl(l.phone, l.region);
@@ -315,32 +319,32 @@ function CallCenter() {
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
                     <div className="min-w-0">
                       <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>
-                      <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {l.category} · {l.address}</div>
+                      <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === l.id) ? t(l.category) : l.category} · {l.address}</div>
                       {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
                     </div>
-                    <span className="text-xs rounded-full border border-border px-2 py-1 shrink-0">{STATUSES.find((s) => s.id === st)?.label}</span>
+                    <span className="text-xs rounded-full border border-border px-2 py-1 shrink-0">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
-                    {tel ? <a href={tel} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">Keine Nummer</span>}
+                    {tel ? <a href={tel} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
                     {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
-                    <a href={lovableBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-gradient-primary text-primary-foreground px-3 py-1.5"><Rocket className="size-4" /> Build with Lovable</a>
-                    <a href={mrerminBuildUrl(l)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-1.5 hover:bg-primary/10"><Globe className="size-4" /> Build with MrErmin</a>
-                    {l.email && <a href={mailtoUrl(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> E-Mail</a>}
-                    <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> Kontakt speichern</Button>
+                    <a href={lovableBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-gradient-primary text-primary-foreground px-3 py-1.5"><Rocket className="size-4" /> Build with Lovable</a>
+                    <a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-1.5 hover:bg-primary/10"><Globe className="size-4" /> Build with MrErmin</a>
+                    {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}
+                    <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
                     {l.google_maps_uri && <a href={l.google_maps_uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MapIcon className="size-4" /> Maps</a>}
-                    <Button variant="outline" size="sm" onClick={() => setEditing(editing?.id === l.id ? null : l)}><Pencil /> Ändern</Button>
-                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => remove(l)}><Trash2 /> Löschen</Button>
+                    <Button variant="outline" size="sm" onClick={() => setEditing(editing?.id === l.id ? null : l)}><Pencil /> {t("Ändern")}</Button>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => remove(l)}><Trash2 /> {t("Löschen")}</Button>
                   </div>
                   {editing?.id === l.id && <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); saveEdit(e.currentTarget); }} className="mt-4 border-t border-border pt-4 space-y-3">
                     <div className="grid sm:grid-cols-2 gap-3">
-                      {([["name", "Firmenname"], ["category", "Branche"], ["city", "Stadt"], ["address", "Adresse"], ["phone", "Telefon"], ["email", "E-Mail-Adresse"]] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-muted-foreground space-y-1 block">{label}<input name={key} defaultValue={editing[key] ?? ""} required={key === "name"} type={key === "email" ? "email" : "text"} className="block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>)}
-                      <label className="text-xs text-muted-foreground space-y-1">Land<select name="region" defaultValue={editing.region} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} (+{c.dial})</option>)}</select></label>
+                      {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-muted-foreground space-y-1 block">{label}<input name={key} defaultValue={editing[key] ?? ""} required={key === "name"} type={key === "email" ? "email" : "text"} className="block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>)}
+                      <label className="text-xs text-muted-foreground space-y-1">{t("Land")}<select name="region" defaultValue={editing.region} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)} (+{c.dial})</option>)}</select></label>
                     </div>
-                    <div className="flex gap-2"><Button type="submit" size="sm">Änderungen speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Abbrechen</Button></div>
+                    <div className="flex gap-2"><Button type="submit" size="sm">{t("Änderungen speichern")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>{t("Abbrechen")}</Button></div>
                   </form>}
                   <div className="mt-4 grid sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
-                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1">Kundenantwort<textarea aria-label={`Kundenantwort für ${l.name}`} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
-                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> Rückruftermin</span><input aria-label={`Rückruftermin für ${l.name}`} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
+                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
                   </CockpitErrorBoundary>
                 </li>
@@ -373,44 +377,45 @@ function downloadVcard(l: Lead) {
 }
 
 function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void }) {
+  const { t, locale } = useI18n();
   const [obj, setObj] = useState<number | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
-  const pitch = `Guten Tag, spreche ich mit dem Inhaber von ${lead.name}? Mein Name ist … von LocalLift. ${lead.rating ? `Sie haben auf Google tolle ${lead.rating} Sterne aus ${lead.rating_count} Bewertungen, ` : ""}aber Kunden in ${lead.city} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?`;
-  const waText = `Hallo ${lead.name}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: `;
+  const pitch = t("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? t("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
+  const waText = t("Hallo {0}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: ", [lead.name]);
   const wa = whatsappUrl(lead.phone, lead.region, waText);
   return (
     <aside className="rounded-2xl border border-border bg-card/60 p-5 space-y-4 lg:sticky lg:top-6 self-start">
       <div>
-        <div className="text-xs text-muted-foreground">Gesprächsleitfaden</div>
+        <div className="text-xs text-muted-foreground">{t("Gesprächsleitfaden")}</div>
         <h2 className="font-display font-bold text-lg">{lead.name}</h2>
-        <div className="text-sm text-muted-foreground">{displayPhone(lead.phone, lead.region) || "Keine Nummer"}</div>
+        <div className="text-sm text-muted-foreground">{displayPhone(lead.phone, lead.region) || t("Keine Nummer")}</div>
       </div>
       <p className="text-sm leading-relaxed rounded-xl bg-secondary/50 p-3">{pitch}</p>
       <Button variant="ghost" onClick={async () => {
-        try { await navigator.clipboard.writeText(pitch); setCopyMessage("Kopiert."); }
-        catch { setCopyMessage("Kopieren nicht verfügbar. Text bitte markieren und kopieren."); }
-      }} className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><Copy className="size-3" /> Text kopieren</Button>
-      {copyMessage && <p role="status" className="text-xs text-muted-foreground">{copyMessage}</p>}
+        try { await navigator.clipboard.writeText(pitch); setCopyMessage(t("Kopiert.")); }
+        catch { setCopyMessage(t("Kopieren nicht verfügbar. Text bitte markieren und kopieren.")); }
+      }} className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><Copy className="size-3" /> {t("Text kopieren")}</Button>
+      {copyMessage && <p role="status" className="text-xs text-muted-foreground">{t(copyMessage)}</p>}
       <div>
-        <div className="text-xs text-muted-foreground mb-2">Einwände</div>
+        <div className="text-xs text-muted-foreground mb-2">{t("Einwände")}</div>
         <div className="flex flex-wrap gap-2">
           {OBJECTIONS.map((o, i) => (
-            <Button variant="ghost" key={o.q} onClick={() => setObj(obj === i ? null : i)} className={`text-xs rounded-full border px-3 py-1 ${obj === i ? "border-primary bg-primary/10" : "border-border"}`}>{o.q}</Button>
+            <Button variant="ghost" key={t(o.q)} onClick={() => setObj(obj === i ? null : i)} className={`text-xs rounded-full border px-3 py-1 ${obj === i ? "border-primary bg-primary/10" : "border-border"}`}>{t(o.q)}</Button>
           ))}
         </div>
-        {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{OBJECTIONS[obj]?.a}</p>}
+        {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{t(OBJECTIONS[obj]?.a ?? "")}</p>}
       </div>
       <div>
-        <div className="text-xs text-muted-foreground mb-2">Ergebnis</div>
+        <div className="text-xs text-muted-foreground mb-2">{t("Ergebnis")}</div>
         <div className="flex flex-wrap gap-2">
           {STATUSES.map((s) => (
-            <Button variant="ghost" key={s.id} onClick={() => onChange({ status: s.id })} className={`text-xs rounded-lg border px-2.5 py-1 ${st.status === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}>{s.label}</Button>
+            <Button variant="ghost" key={s.id} onClick={() => onChange({ status: s.id })} className={`text-xs rounded-lg border px-2.5 py-1 ${st.status === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}>{t(s.label)}</Button>
           ))}
         </div>
       </div>
-      <textarea aria-label="Notiz" value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder="Notiz: Ansprechpartner, Rückrufzeit …" className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
-      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> Vorschau per WhatsApp senden</a>}
-      {lead.email && <a href={mailtoUrl(lead)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> Follow-up per E-Mail</a>}
+      <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
+      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {t("Vorschau per WhatsApp senden")}</a>}
+      {lead.email && <a href={mailtoUrl(lead, locale)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</a>}
     </aside>
   );
 }
