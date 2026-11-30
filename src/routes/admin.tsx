@@ -7,6 +7,8 @@ import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeR
 import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
+import { getSafeLocalStorage } from "@/lib/safe-local-storage";
+import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { lovableBuildUrl, mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
@@ -63,10 +65,14 @@ function CallCenter() {
   const persist = (next: Workspace) => {
     workspaceRef.current = next;
     setWorkspace(next);
-    setStorageWarning(!saveWorkspace(localStorage, next));
+    const storage = getSafeLocalStorage();
+    const saved = saveWorkspace(storage, next);
+    setStorageWarning(!saved || !storage.isPersistent());
   };
   useEffect(() => {
-    const loaded = loadWorkspace(localStorage, DEMO);
+    const storage = getSafeLocalStorage();
+    const loaded = loadWorkspace(storage, DEMO);
+    setStorageWarning(!storage.isPersistent());
     workspaceRef.current = loaded;
     setWorkspace(loaded);
     const connection = () => setOnline(navigator.onLine);
@@ -305,6 +311,7 @@ function CallCenter() {
                 <li key={l.id} data-testid={`lead-${l.id}`}
                   className={`rounded-xl border p-4 transition cursor-pointer ${active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"}`}
                   onClick={() => setActiveId(l.id)}>
+                  <CockpitErrorBoundary>
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
                     <div className="min-w-0">
                       <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>
@@ -335,12 +342,13 @@ function CallCenter() {
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1">Kundenantwort<textarea aria-label={`Kundenantwort für ${l.name}`} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> Rückruftermin</span><input aria-label={`Rückruftermin für ${l.name}`} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
+                  </CockpitErrorBoundary>
                 </li>
               );
             })}
           </ul>
 
-          {active && <Script lead={active} st={state[active.id] ?? { status: "new", note: "" }} onChange={(p) => update(active.id, p)} />}
+          {active && <CockpitErrorBoundary key={active.id}><Script lead={active} st={state[active.id] ?? { status: "new", note: "" }} onChange={(p) => update(active.id, p)} /></CockpitErrorBoundary>}
         </div>
       </main>
     </div>

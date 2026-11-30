@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { readSearchDeadline, reserveSearch, SEARCH_COOLDOWN_KEY, SEARCH_COOLDOWN_MS, searchWaitSeconds } from "./search-cooldown";
+import { getSafeLocalStorage } from "./safe-local-storage";
 
-const browserStorage = {
-  getItem: (key: string) => window.localStorage.getItem(key),
-  setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
-};
+const browserStorage = getSafeLocalStorage();
 
 // This is a browser workflow guard, not authentication or a global billing quota.
 export function useSearchCooldown() {
@@ -45,7 +43,10 @@ export function useSearchCooldown() {
       return result.allowed;
     };
     // Serialize reservations between tabs where the browser supports Web Locks.
-    return navigator.locks ? navigator.locks.request(SEARCH_COOLDOWN_KEY, attempt) : attempt();
+    try {
+      if (navigator.locks) return await navigator.locks.request(SEARCH_COOLDOWN_KEY, attempt);
+    } catch { /* Sandboxed browsers may deny Web Locks as well as storage. */ }
+    return attempt();
   };
 
   const deferUntil = (deadline: number) => {

@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Cockpit gegen gesperrten Browserspeicher abgesichert, temporäre Datenhaltung kenntlich gemacht und Eintragsfehler isoliert; 42 Tests bestanden, ursprünglichen Absturz reproduziert und Offline-Eingaben, Sicherung, Suchpause sowie Navigation auf Desktop/Mobil ohne Absturz geprüft.
+
 - [x] Suchsitzungs-Cookie und Vorbereitung entfernt; Same-Origin-Schutz, Cooldown und Stundenlimit erhalten. 38 Tests bestanden; echte cookiefreie Suche mit 20 Treffern und Erhalt nach Neuladen geprüft.
 
 - [x] Zehn Google-Abfragen pro rollierender Stunde je laufender Instanz, Folgeseiten mitzählen, Teiltreffer erhalten und Wartezeit anzeigen; 39 Tests, Wartezeit-/Offline-Browserprüfung und fehlerfreier Build bestätigt, Google-Liveprüfung weiterhin ausstehend.
