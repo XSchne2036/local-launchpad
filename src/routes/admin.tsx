@@ -3,7 +3,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MapPin, Phone, MessageCircle, Rocket, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, Layers, Send, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
+import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
@@ -12,7 +12,7 @@ import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
-import { lovableBuildUrl, mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
+import { mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
 export const Route = createFileRoute("/admin")({
   component: CallCenter,
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/admin")({
       { title: t("Akquise-Cockpit — LocalLift") },
       { name: "description", content: t("Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen.") },
       { property: "og:title", content: t("Akquise-Cockpit — LocalLift") },
-      { property: "og:description", content: t("Leads anrufen, anschreiben und Webseiten mit Lovable oder MrErmin bauen.") },
+      { property: "og:description", content: t("Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen.") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -52,7 +52,6 @@ function CallCenter() {
   const cooldown = useSearchCooldown();
   const searchPending = useRef(false);
   const importInput = useRef<HTMLInputElement>(null);
-  const [mailBatch, setMailBatch] = useState<Lead[]>([]);
   const initial: Workspace = { version: 1, leads: DEMO, calls: {}, dirty: [], searches: [] };
   const [workspace, setWorkspace] = useState<Workspace>(initial);
   const workspaceRef = useRef(workspace);
@@ -99,7 +98,6 @@ function CallCenter() {
   const [sRegion, setSRegion] = useState("DE");
   const [pages, setPages] = useState(2);
   const [noWeb, setNoWeb] = useState(true);
-  const [batch, setBatch] = useState<Lead[]>([]);
 
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState<Lead | null>(null);
@@ -107,7 +105,6 @@ function CallCenter() {
   const remove = (lead: Lead) => {
     if (!confirm(t("„{0}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt.", [lead.name]))) return;
     persist(deleteLead(workspaceRef.current, lead.id));
-    setBatch((items) => items.filter((l) => l.id !== lead.id));
     if (activeId === lead.id) setActiveId("");
     if (editing?.id === lead.id) setEditing(null);
     setMsg({ text: t("{0} aus der lokalen Liste gelöscht.", [lead.name]), ok: true });
@@ -124,7 +121,6 @@ function CallCenter() {
     };
     if (!lead.name) return;
     persist(editLead(workspaceRef.current, lead));
-    setBatch((items) => items.map((l) => l.id === lead.id ? lead : l));
     setEditing(null);
     setMsg({ text: t("{0} lokal geändert.", [lead.name]), ok: true });
   };
@@ -189,19 +185,6 @@ function CallCenter() {
     setMsg({ text: t("{0} lokal angelegt.", [lead.name]), ok: true });
   };
 
-  const startBatch = () => {
-    const next = visible.filter((l) => (state[l.id]?.status ?? "new") === "new").slice(0, 5);
-    if (!next.length) { setMsg({ text: t("Keine neuen Leads für einen Batch."), ok: false }); return; }
-    setBatch(next);
-    setMsg({ text: t("{0} Leads bereit – unten pro Lead auf „Lovable“ oder „MrErmin“ klicken.", [next.length]), ok: true });
-  };
-
-  const batchMail = () => {
-    const recipients = visible.filter((lead) => lead.email).slice(0, 10);
-    setMailBatch(recipients);
-    setMsg({ text: recipients.length ? t("{0} E-Mail-Entwürfe vorbereitet. Noch nichts versendet.", [recipients.length]) : t("Keine Leads mit E-Mail-Adresse für diese Auswahl."), ok: recipients.length > 0 });
-  };
-
   const importFile = async (file: File) => {
     try {
       if (file.size > 20000000) throw new Error(t("Datei zu groß (maximal 20 MB)."));
@@ -258,11 +241,8 @@ function CallCenter() {
             <label className="text-sm flex items-center gap-1">{t("Seiten")}<input aria-label={t("Seiten")} type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
             <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> {t("nur ohne Website")}</label>
             <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? t("Bitte warten…") : online && cooldown.seconds > 0 ? t("Suchen in {0}", [cooldown.seconds >= 60 ? `${Math.ceil(cooldown.seconds / 60)} min` : `${cooldown.seconds}s`]) : t("Suchen")}</Button>
-            <Button variant="outline" onClick={startBatch} className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-2 text-sm"><Layers className="size-4" /> {t("Batch: 5 Leads bauen")}</Button>
-            <Button variant="outline" onClick={batchMail} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"><Send className="size-4" /> {t("E-Mail-Batch (10)")}</Button>
           </div>
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{t(msg.text)}</p>}
-          {mailBatch.length > 0 && <ul className="space-y-2">{mailBatch.map((lead) => <li key={lead.id} className="flex flex-wrap gap-3 text-sm"><span>{lead.name}</span><a href={mailtoUrl(lead, locale)} className="text-primary underline">{t("E-Mail-Entwurf öffnen")}</a></li>)}</ul>}
           {workspace.searches.length > 0 && <ul className="space-y-2">
             {workspace.searches.map((job, i) => <li key={JSON.stringify(job)} className="flex flex-wrap gap-2 items-center text-sm">
               <span>{t("Offener Suchauftrag:")} {job.query} · {job.region}</span>
@@ -270,17 +250,6 @@ function CallCenter() {
               <Button size="icon" variant="ghost" disabled={busy} title={t("Suchauftrag entfernen")} aria-label={t("Suchauftrag entfernen")} onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
             </li>)}
           </ul>}
-          {batch.length > 0 && (
-            <ul className="space-y-1 text-sm">
-              {batch.map((l) => (
-                <li key={l.id} className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 truncate font-medium">{l.name}</span>
-                  <a href={lovableBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lovable</a>
-                  <a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="text-primary underline">MrErmin</a>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
@@ -327,8 +296,7 @@ function CallCenter() {
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
                     {tel ? <a href={tel} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
                     {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
-                    <a href={lovableBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-gradient-primary text-primary-foreground px-3 py-1.5"><Rocket className="size-4" /> Build with Lovable</a>
-                    <a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-primary text-primary px-3 py-1.5 hover:bg-primary/10"><Globe className="size-4" /> Build with MrErmin</a>
+                    <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
                     {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}
                     <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
                     {l.google_maps_uri && <a href={l.google_maps_uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MapIcon className="size-4" /> Maps</a>}

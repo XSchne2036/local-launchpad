@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Lovable- und beide Batch-Aktionen entfernt; MrErmin als einzige Hauptaktion zur Seitenerstellung erhalten. Desktop/Mobil, Onboarding-Link und Kundeneingaben geprüft; Sprachtests und automatischer Build erfolgreich.
+
 - [x] Gesamte vorhandene Oberfläche Deutsch/Englisch, Englisch als Standard, offline-sicherer Sprachumschalter, lokalisierte Leitfäden, Nachrichten und Builder-/E-Mail-Entwürfe; 46 Tests und Desktop-/Mobilprüfung mit erhaltenen Kundendaten, Neuladen und Offline-Sprachwechsel bestanden.
 
 - [x] Veröffentlichungsfehler „No such module assets/h3-v2“ diagnostiziert und vollständige Veröffentlichungskonfiguration wiederhergestellt; automatischer Build fehlerfrei, 42 Tests und Vorschau-Eingaben mit Neuladen geprüft.
