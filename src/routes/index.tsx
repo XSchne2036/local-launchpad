@@ -1,3 +1,4 @@
+import logo from "@/assets/mrermin_logo.png.asset.json";
 import { t, useI18n } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LanguageSwitch } from "@/components/language-switch";
@@ -67,9 +68,7 @@ function Nav() {
     <header className="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-background/60 border-b border-border">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
         <a href="#top" onClick={scrollTo("top")} className="flex items-center gap-2 font-display font-bold text-lg">
-          <span className="size-7 rounded-lg bg-gradient-primary shadow-glow grid place-items-center">
-            <MapPin className="size-4 text-primary-foreground" />
-          </span>
+          <img src={logo.url} alt="Mr. Ermin" width={32} height={32} className="size-8 rounded-lg bg-white object-contain" />
           LocalLift
         </a>
         <nav className="hidden lg:flex items-center gap-4 text-sm text-muted-foreground">

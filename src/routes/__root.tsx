@@ -88,6 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
     ],
     scripts: [
       {
@@ -97,7 +98,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@type": "Organization",
           name: "LocalLift",
           url: "https://webseitenmacher.lovable.app",
-          logo: "https://webseitenmacher.lovable.app/favicon.ico",
+          logo: "https://webseitenmacher.lovable.app/favicon.png",
         }),
       },
       {

@@ -23,6 +23,7 @@ export const COUNTRIES: Country[] = [
   { code: "KE", dial: "254", name: "Kenia", trunk: "0", flag: "🇰🇪" },
   { code: "JM", dial: "1", name: "Jamaika", trunk: "1", flag: "🇯🇲" },
   { code: "MT", dial: "356", name: "Malta", trunk: "", flag: "🇲🇹" },
+  { code: "ZM", dial: "260", name: "Sambia", trunk: "0", flag: "🇿🇲" },
   { code: "PH", dial: "63", name: "Philippinen", trunk: "0", flag: "🇵🇭" },
   { code: "ID", dial: "62", name: "Indonesien", trunk: "0", flag: "🇮🇩" },
 ];

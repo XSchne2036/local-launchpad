@@ -1,3 +1,4 @@
+import logo from "@/assets/mrermin_logo.png.asset.json";
 import { t, useI18n } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -208,7 +209,7 @@ function CallCenter() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/40 backdrop-blur">
         <div className="max-w-7xl mx-auto px-6 min-h-16 py-3 grid grid-cols-[auto_minmax(0,1fr)] sm:flex items-center sm:justify-between gap-x-4 gap-y-1">
-          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> LocalLift</Link>
+          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /><img src={logo.url} alt="Mr. Ermin" width={28} height={28} className="size-7 rounded-md bg-white object-contain" /> LocalLift</Link>
           <h1 className="font-display font-bold text-lg min-w-0 break-words">{t("Akquise-Cockpit")}</h1>
           <LanguageSwitch />
           <span className="text-xs text-muted-foreground col-span-2 sm:ml-auto">{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</span>
