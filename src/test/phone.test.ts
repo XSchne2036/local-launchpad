@@ -8,6 +8,7 @@ describe("Telefonnummern je Suchland", () => {
     expect(normalizePhone("0917 123 4567", "PH")).toBe("+639171234567");
     expect(normalizePhone("020 7946 0958", "GB")).toBe("+442079460958");
     expect(normalizePhone("0977 123456", "ZM")).toBe("+260977123456");
+    expect(normalizePhone("077 123 4567", "ZW")).toBe("+263771234567");
     expect(normalizePhone("01 234 5678", "AT")).toBe("+4312345678");
   });
   it("internationale Nummern bleiben wie sie sind", () => {
