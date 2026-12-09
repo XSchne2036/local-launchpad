@@ -16,7 +16,7 @@ export type Lead = {
 };
 
 export const MRERMIN_URL =
-  (import.meta.env.VITE_MRERMIN_URL as string | undefined) ?? "https://mrermin.wasmer.app";
+  (import.meta.env.VITE_MRERMIN_URL as string | undefined) ?? "https://mrermin.de";
 
 export function lovablePrompt(l: Lead, locale: "en" | "de" = "en"): string {
   if (locale === "en") return [
@@ -38,19 +38,20 @@ export function lovablePrompt(l: Lead, locale: "en" | "de" = "en"): string {
 export const lovableBuildUrl = (l: Lead, locale: "en" | "de" = "en") =>
   `https://lovable.dev/?autosubmit=true#prompt=${encodeURIComponent(lovablePrompt(l, locale))}`;
 
+export function mrerminPrompt(l: Lead, locale: "en" | "de" = "en"): string {
+  const phone = displayPhone(l.phone, l.region);
+  return locale === "de"
+    ? [`${l.category} in ${l.city}.`, l.address && `Adresse: ${l.address}.`, phone && `Telefon: ${phone}.`,
+       "Moderne, mobile Website mit Leistungen, Über uns, Kontakt und Anfahrt. Website auf Deutsch."].filter(Boolean).join(" ")
+    : [`${l.category} in ${l.city}.`, l.address && `Address: ${l.address}.`, phone && `Phone: ${phone}.`,
+       "Modern, mobile website with services, about us, contact and directions. Website in English."].filter(Boolean).join(" ");
+}
+
+// Link-API von mrermin.de: name + prompt starten die KI-Generierung automatisch.
 export function mrerminBuildUrl(l: Lead, locale: "en" | "de" = "en"): string {
-  const p = new URLSearchParams({
-    type: "business",
-    name: l.name,
-    description: `${l.category} in ${l.city}`,
-    location: l.city,
-    address: l.address,
-    phone: displayPhone(l.phone, l.region),
-    source: "locallift",
-    lead: l.id,
-    language: locale,
-  });
-  return `${MRERMIN_URL}/onboarding?${p.toString()}`;
+  const p = new URLSearchParams({ name: l.name, prompt: mrerminPrompt(l, locale), typ: "business" });
+  if (l.city) p.set("ort", l.city);
+  return `${MRERMIN_URL}/entwurf?${p.toString()}`;
 }
 
 export function mailtoUrl(l: Lead, locale: "en" | "de" = "en"): string {
