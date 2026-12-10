@@ -17,3 +17,16 @@ describe("website language follows the lead's country", () => {
     expect(new URL(mrerminBuildUrl({ ...base, region: "ID" }, "de")).searchParams.get("prompt")).toContain("in Indonesian");
   });
 });
+
+describe("multilingual countries use the city's language", () => {
+  it("Belgium and Switzerland", async () => {
+    const { siteLanguage } = await import("@/lib/builders");
+    expect(siteLanguage("BE", "Liège")).toBe("fr");
+    expect(siteLanguage("BE", "Bruxelles")).toBe("fr");
+    expect(siteLanguage("BE", "Antwerpen")).toBe("nl");
+    expect(siteLanguage("CH", "Genève")).toBe("fr");
+    expect(siteLanguage("CH", "Lugano")).toBe("it");
+    expect(siteLanguage("CH", "Zürich")).toBe("de");
+  });
+});
+

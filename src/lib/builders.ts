@@ -39,15 +39,25 @@ export const lovableBuildUrl = (l: Lead, locale: "en" | "de" = "en") =>
   `https://lovable.dev/?autosubmit=true#prompt=${encodeURIComponent(lovablePrompt(l, locale))}`;
 
 /** Website language per lead country (the lead's local language, not the cockpit language). */
-const SITE_LANGUAGE: Record<string, "de" | "fr" | "nl" | "id"> = { DE: "de", AT: "de", CH: "de", LI: "de", LU: "fr", BE: "nl", ID: "id" };
-export const siteLanguage = (region: string) => SITE_LANGUAGE[region] ?? "en";
+type SiteLang = "de" | "fr" | "nl" | "id" | "it" | "en";
+const SITE_LANGUAGE: Record<string, SiteLang> = { DE: "de", AT: "de", CH: "de", LI: "de", LU: "fr", BE: "nl", ID: "id" };
+// Multilingual countries: the language of the lead's city/region.
+const BE_FR = /bruxelles|brussel|li[eè]ge|luik|charleroi|namur|namen|mons|bergen|tournai|doornik|wavre|waver|arlon|aarlen|verviers|nivelles|louvain-la-neuve|la louvi[eè]re|mouscron|seraing|ottignies|waterloo|braine|spa|dinant|bastogne|marche-en-famenne|huy|ath|soignies|binche|gembloux|wallon|hainaut|luxembourg/i;
+const CH_FR = /gen[eè]v|genf|lausanne|fribourg|freiburg im [üu]echtland|neuch[aâ]tel|sion|sitten|yverdon|montreux|vevey|nyon|morges|renens|bulle|la chaux-de-fonds|delémont|delemont|martigny|monthey|sierre|vaud|valais|jura/i;
+const CH_IT = /lugano|bellinzona|locarno|mendrisio|chiasso|ascona|ticino|tessin/i;
+export function siteLanguage(region: string, place = ""): SiteLang {
+  if (region === "BE" && BE_FR.test(place)) return "fr";
+  if (region === "CH" && CH_IT.test(place)) return "it";
+  if (region === "CH" && CH_FR.test(place)) return "fr";
+  return SITE_LANGUAGE[region] ?? "en";
+}
 
 export function mrerminPrompt(l: Lead, _locale?: "en" | "de"): string {
   const phone = displayPhone(l.phone, l.region);
-  const lang = siteLanguage(l.region);
+  const lang = siteLanguage(l.region, `${l.city} ${l.address}`);
   if (lang === "de") return [`${l.category} in ${l.city}.`, l.address && `Adresse: ${l.address}.`, phone && `Telefon: ${phone}.`,
     "Moderne, mobile Website mit Leistungen, Über uns, Kontakt und Anfahrt. Website auf Deutsch."].filter(Boolean).join(" ");
-  const name = { en: "English", fr: "French", nl: "Dutch", id: "Indonesian" }[lang];
+  const name = { en: "English", fr: "French", nl: "Dutch", id: "Indonesian", it: "Italian" }[lang];
   return [`${l.category} in ${l.city}.`, l.address && `Address: ${l.address}.`, phone && `Phone: ${phone}.`,
     `Modern, mobile website with services, about us, contact and directions. Write all website text in ${name}.`].filter(Boolean).join(" ");
 }
