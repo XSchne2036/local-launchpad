@@ -59,7 +59,7 @@ function CallCenter() {
   const [storageWarning, setStorageWarning] = useState(false);
   const [online, setOnline] = useState(true);
   const [country, setCountry] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "callbacks" | "phone" | Status>("all");
   const [q, setQ] = useState("");
   const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
   const leads = workspace.leads;
@@ -198,12 +198,17 @@ function CallCenter() {
   const visible = useMemo(() => leads.filter((l) => {
     const st = state[l.id]?.status ?? "new";
     return (country === "all" || l.region === country)
-      && (statusFilter === "all" || st === statusFilter)
+      && (statusFilter === "all" || (statusFilter === "callbacks" ? !!state[l.id]?.callbackAt : statusFilter === "phone" ? !!l.phone : st === statusFilter))
       && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
   }), [leads, state, country, statusFilter, q]);
 
   const active = leads.find((l) => l.id === activeId) ?? visible[0];
-  const counts = STATUSES.map((s) => ({ ...s, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length }));
+  const counts: { id: typeof statusFilter; label: string; n: number }[] = [
+    { id: "all", label: "Alle", n: leads.length },
+    { id: "callbacks", label: "Termine", n: leads.filter((l) => !!state[l.id]?.callbackAt).length },
+    { id: "phone", label: "Mit Nummer", n: leads.filter((l) => !!l.phone).length },
+    ...STATUSES.map((s) => ({ id: s.id, label: s.label, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length })),
+  ];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -253,9 +258,9 @@ function CallCenter() {
           </ul>}
         </section>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
           {counts.map((c) => (
-            <Button variant="ghost" key={c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
+            <Button variant="ghost" key={c.id} aria-pressed={statusFilter === c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
               className={`h-auto flex-col items-start gap-0 rounded-xl border px-3 py-2 text-left transition ${statusFilter === c.id ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:bg-card"}`}>
               <div className="text-xs text-muted-foreground">{t(c.label)}</div>
               <div className="text-xl font-bold">{c.n}</div>
@@ -274,7 +279,7 @@ function CallCenter() {
           </select>
         </div>
 
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_420px] gap-6">
+        <div className="max-w-4xl">
           <ul className="space-y-2">
             {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
             {visible.map((l) => {
@@ -315,13 +320,13 @@ function CallCenter() {
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
+                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4" onClick={(e) => e.stopPropagation()}><CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary></div>}
                   </CockpitErrorBoundary>
                 </li>
               );
             })}
           </ul>
 
-          {active && <CockpitErrorBoundary key={active.id}><Script lead={active} st={state[active.id] ?? { status: "new", note: "" }} onChange={(p) => update(active.id, p)} /></CockpitErrorBoundary>}
         </div>
       </main>
     </div>
@@ -353,7 +358,7 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   const waText = t("Hallo {0}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: ", [lead.name]);
   const wa = whatsappUrl(lead.phone, lead.region, waText);
   return (
-    <aside className="rounded-2xl border border-border bg-card/60 p-5 space-y-4 lg:sticky lg:top-6 self-start">
+    <section className="space-y-4">
       <div>
         <div className="text-xs text-muted-foreground">{t("Gesprächsleitfaden")}</div>
         <h2 className="font-display font-bold text-lg">{lead.name}</h2>
@@ -385,6 +390,6 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
       <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
       {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {t("Vorschau per WhatsApp senden")}</a>}
       {lead.email && <a href={mailtoUrl(lead, locale)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</a>}
-    </aside>
+    </section>
   );
 }
