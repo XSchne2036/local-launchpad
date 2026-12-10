@@ -11,6 +11,7 @@ import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
+import { callbackUrgency, orderQueue, type Urgency } from "@/lib/call-queue";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
@@ -64,6 +65,8 @@ function CallCenter() {
   const [statusFilter, setStatusFilter] = useState<"all" | "callbacks" | "phone" | Status>("all");
   const [q, setQ] = useState("");
   const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
   const leads = workspace.leads;
   const state = workspace.calls;
 
@@ -197,12 +200,16 @@ function CallCenter() {
     } catch (error) { setMsg({ text: error instanceof Error ? error.message : t("Import nicht ausgeführt."), ok: false }); }
   };
 
-  const visible = useMemo(() => leads.filter((l) => {
+  const urgencyOf = (l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now);
+  const filtered = useMemo(() => leads.filter((l) => {
     const st = state[l.id]?.status ?? "new";
     return (country === "all" || l.region === country)
       && (statusFilter === "all" || (statusFilter === "callbacks" ? !!state[l.id]?.callbackAt : statusFilter === "phone" ? !!l.phone : st === statusFilter))
       && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
   }), [leads, state, country, statusFilter, q]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const visible = useMemo(() => orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now]);
+  const nextDue = useMemo(() => leads.map((l) => ({ l, u: urgencyOf(l) })).filter((x): x is { l: Lead; u: Urgency } => !!x.u).sort((a, b) => a.u.minutes - b.u.minutes)[0], [leads, state, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = leads.find((l) => l.id === activeId) ?? visible[0];
   const counts: { id: typeof statusFilter; label: string; n: number }[] = [
@@ -287,6 +294,10 @@ function CallCenter() {
         </div>
 
         <div className="max-w-4xl">
+          {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
+            <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
+            <Button size="sm" variant="secondary" onClick={() => { setActiveId(nextDue.l.id); document.querySelector(`[data-testid="lead-${nextDue.l.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{t("Zum Termin")}</Button>
+          </div>}
           <ul className="space-y-2">
             {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
             {visible.map((l) => {
@@ -295,11 +306,16 @@ function CallCenter() {
               const tel = telUrl(l.phone, l.region);
               const calls = state[l.id]?.callLog ?? [];
               const lastCall = calls.at(-1);
+              const urgency = urgencyOf(l);
               return (
                 <li key={l.id} data-testid={`lead-${l.id}`}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"}`}
+                  className={`rounded-xl border p-4 transition cursor-pointer ${urgency?.level === "due" ? "border-red-500 border-2 bg-red-500/15" : urgency ? "border-amber-400 border-2 bg-amber-400/15" : active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"} ${active?.id === l.id && urgency ? "ring-3 ring-primary" : ""}`}
                   onClick={() => setActiveId(l.id)}>
                   <CockpitErrorBoundary>
+                  {urgency && <div data-testid={`due-${l.id}`} className={`mb-2 rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide ${urgency.level === "due" ? "bg-red-600 text-white animate-pulse" : "bg-amber-300 text-amber-950"}`}>
+                    {urgency.minutes <= 0 ? t("🔥 Sales Call – Rückruf jetzt fällig · {0}", [formatCallTime(state[l.id]?.callbackAt ?? "", locale)]) : t("⏰ Sales Call – Rückruf in {0} Min · {1}", [urgency.minutes, formatCallTime(state[l.id]?.callbackAt ?? "", locale)])}
+                    {(state[l.id]?.customerResponse || state[l.id]?.note) ? <span className="block normal-case font-semibold tracking-normal truncate">{state[l.id]?.customerResponse || state[l.id]?.note}</span> : null}
+                  </div>}
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
                     <div className="min-w-0">
                       <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>

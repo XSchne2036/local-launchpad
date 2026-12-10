@@ -236,5 +236,10 @@
   "Gespeichert.": "Saved.",
   "Anrufe heute": "Calls today",
   "{0}× angerufen": "called {0}×",
-  "Anrufverlauf": "Call history"
+  "Anrufverlauf": "Call history",
+  "🔥 Rückruf jetzt fällig: {0} · {1}": "🔥 Callback due now: {0} · {1}",
+  "⏰ Nächster Rückruf in {0} Min: {1}": "⏰ Next callback in {0} min: {1}",
+  "Zum Termin": "Go to callback",
+  "🔥 Sales Call – Rückruf jetzt fällig · {0}": "🔥 Sales call – callback due now · {0}",
+  "⏰ Sales Call – Rückruf in {0} Min · {1}": "⏰ Sales call – callback in {0} min · {1}"
 }
