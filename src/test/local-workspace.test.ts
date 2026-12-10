@@ -72,8 +72,9 @@ describe("Lokaler Offline-Betrieb", () => {
   });
   it("behält gezählte Anrufe nach Neustart und Abgleich", () => {
     const storage = memoryStorage();
-    saveWorkspace(storage, recordCall(base, lead.id, new Date("2026-12-10T10:00:00")));
+    const calledAt = new Date("2026-12-10T10:00:00.000Z");
+    saveWorkspace(storage, recordCall(base, lead.id, calledAt));
     const merged = mergeRemote({ ...loadWorkspace(storage), dirty: [] }, [lead], { [lead.id]: { status: "new", note: "" } });
-    expect(merged.calls[lead.id]?.callLog).toHaveLength(1);
+    expect(merged.calls[lead.id]?.callLog).toEqual(["2026-12-10T10:00:00.000Z"]);
   });
 });

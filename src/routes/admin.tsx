@@ -293,6 +293,8 @@ function CallCenter() {
               const st = state[l.id]?.status ?? "new";
               const wa = whatsappUrl(l.phone, l.region);
               const tel = telUrl(l.phone, l.region);
+              const calls = state[l.id]?.callLog ?? [];
+              const lastCall = calls.at(-1);
               return (
                 <li key={l.id} data-testid={`lead-${l.id}`}
                   className={`rounded-xl border p-4 transition cursor-pointer ${active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"}`}
@@ -304,7 +306,10 @@ function CallCenter() {
                       <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === l.id) ? t(l.category) : l.category} · {l.address}</div>
                       {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0"><span className="text-xs rounded-full border border-border px-2 py-1">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>{(state[l.id]?.callLog?.length ?? 0) > 0 && <span data-testid={`calls-${l.id}`} className="text-xs text-muted-foreground"><Phone className="inline size-3" /> {t("{0}× angerufen", [state[l.id]?.callLog?.length ?? 0])}</span>}</div>
+                    <div className="flex flex-col items-end gap-1 shrink-0 text-right">
+                      <span className="text-xs rounded-full border border-border px-2 py-1">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>
+                      {calls.length > 0 && <span data-testid={`calls-${l.id}`} className="text-xs text-muted-foreground"><Phone className="inline size-3" /> {t("{0}× angerufen", [calls.length])}{lastCall ? ` · ${formatCallTime(lastCall, locale)}` : ""}</span>}
+                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
                     {tel ? <a href={tel} onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
@@ -327,7 +332,12 @@ function CallCenter() {
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
-                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4" onClick={(e) => e.stopPropagation()}><CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary></div>}
+                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+                    {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
+                    </div>}
+                    <CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
+                  </div>}
                   </CockpitErrorBoundary>
                 </li>
               );
@@ -355,6 +365,12 @@ function downloadVcard(l: Lead) {
   a.download = `${l.name.replace(/[^\w-]+/g, "_")}.vcf`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+function formatCallTime(iso: string, locale: "de" | "en") {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void }) {
