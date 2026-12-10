@@ -1,5 +1,6 @@
 import type { Lead } from "./builders";
 import { legacyLeads } from "./places";
+import type { AiPitch } from "./pitch";
 
 export const STATUSES = [
   { id: "new", label: "Neu" }, { id: "no_answer", label: "Nicht erreicht" },
@@ -8,7 +9,7 @@ export const STATUSES = [
   { id: "won", label: "Gewonnen" },
 ] as const;
 export type Status = (typeof STATUSES)[number]["id"];
-export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string };
+export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch };
 export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean };
 export type Workspace = {
   version: 1;
@@ -38,6 +39,7 @@ function validCalls(value: unknown): Record<string, CallState> {
     return [[id, { status, note: call["note"],
       ...(typeof call["customerResponse"] === "string" ? { customerResponse: call["customerResponse"] } : {}),
       ...(typeof call["callbackAt"] === "string" ? { callbackAt: call["callbackAt"] } : {}),
+      ...(record(call["aiPitch"]) && typeof call["aiPitch"]["opener"] === "string" && Array.isArray(call["aiPitch"]["objections"]) ? { aiPitch: call["aiPitch"] as AiPitch } : {}),
     }]];
   }));
 }

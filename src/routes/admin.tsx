@@ -4,7 +4,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock } from "lucide-react";
+import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
@@ -13,6 +13,8 @@ import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
+import { generatePitch } from "@/lib/pitch.functions";
+import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
 import { mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
 export const Route = createFileRoute("/admin")({
@@ -237,6 +239,7 @@ function CallCenter() {
           </div>
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
+        <CampaignPanel />
         <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
@@ -354,7 +357,21 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   const { t, locale } = useI18n();
   const [obj, setObj] = useState<number | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
-  const pitch = t("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? t("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
+  const gen = useServerFn(generatePitch);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const createAi = async () => {
+    setAiBusy(true); setAiError("");
+    try {
+      const res = await gen({ data: { prompt: pitchPrompt(lead, st, loadCampaign(getSafeLocalStorage()), locale) } });
+      if (res.ok) onChange({ aiPitch: res.pitch }); else setAiError(res.error);
+    } catch { setAiError("KI derzeit nicht erreichbar. Standard-Leitfaden verwenden."); }
+    finally { setAiBusy(false); }
+  };
+  const ai = st.aiPitch;
+  const standardPitch = t("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? t("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
+  const pitch = ai?.opener ?? standardPitch;
+  const objections = ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: t(o.q), a: t(o.a) }));
   const waText = t("Hallo {0}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: ", [lead.name]);
   const wa = whatsappUrl(lead.phone, lead.region, waText);
   return (
@@ -364,7 +381,12 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
         <h2 className="font-display font-bold text-lg">{lead.name}</h2>
         <div className="text-sm text-muted-foreground">{displayPhone(lead.phone, lead.region) || t("Keine Nummer")}</div>
       </div>
-      <p className="text-sm leading-relaxed rounded-xl bg-secondary/50 p-3">{pitch}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={createAi} disabled={aiBusy}><Sparkles /> {aiBusy ? t("KI schreibt …") : ai ? t("KI-Pitch neu erstellen") : t("KI-Pitch erstellen")}</Button>
+        {ai && <span className="text-xs text-muted-foreground">{t("KI-Pitch")} · {new Date(ai.generatedAt).toLocaleString(locale)}</span>}
+      </div>
+      {aiError && <p role="alert" className="text-xs text-destructive">{t(aiError)}</p>}
+      <p className={`text-sm leading-relaxed rounded-xl p-3 ${ai ? "bg-primary/10 border border-primary/30" : "bg-secondary/50"}`}>{pitch}</p>
       <Button variant="ghost" onClick={async () => {
         try { await navigator.clipboard.writeText(pitch); setCopyMessage(t("Kopiert.")); }
         catch { setCopyMessage(t("Kopieren nicht verfügbar. Text bitte markieren und kopieren.")); }
@@ -373,11 +395,11 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
       <div>
         <div className="text-xs text-muted-foreground mb-2">{t("Einwände")}</div>
         <div className="flex flex-wrap gap-2">
-          {OBJECTIONS.map((o, i) => (
-            <Button variant="ghost" key={t(o.q)} onClick={() => setObj(obj === i ? null : i)} className={`text-xs rounded-full border px-3 py-1 ${obj === i ? "border-primary bg-primary/10" : "border-border"}`}>{t(o.q)}</Button>
+          {objections.map((o, i) => (
+            <Button variant="ghost" key={`${i}-${o.q}`} onClick={() => setObj(obj === i ? null : i)} className={`text-xs rounded-full border px-3 py-1 h-auto whitespace-normal text-left ${obj === i ? "border-primary bg-primary/10" : "border-border"}`}>{o.q}</Button>
           ))}
         </div>
-        {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{t(OBJECTIONS[obj]?.a ?? "")}</p>}
+        {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{objections[obj]?.a ?? ""}</p>}
       </div>
       <div>
         <div className="text-xs text-muted-foreground mb-2">{t("Ergebnis")}</div>
@@ -391,5 +413,25 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
       {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {t("Vorschau per WhatsApp senden")}</a>}
       {lead.email && <a href={mailtoUrl(lead, locale)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</a>}
     </section>
+  );
+}
+
+function CampaignPanel() {
+  const { t } = useI18n();
+  const [c, setC] = useState<Campaign | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { setC(loadCampaign(getSafeLocalStorage())); }, []);
+  if (!c) return null;
+  return (
+    <details className="border-y border-border py-4">
+      <summary className="text-sm font-semibold flex items-center gap-2 cursor-pointer"><Settings2 className="size-4 text-primary" /> {t("Was verkaufen wir? (Vorgaben für den KI-Pitch)")}</summary>
+      <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); saveCampaign(getSafeLocalStorage(), c); setSaved(true); }}>
+        <label className="block text-xs text-muted-foreground space-y-1">{t("Produkte (eins pro Zeile, mit kurzer Beschreibung und Zielgruppe)")}
+          <textarea value={c.products} onChange={(e) => { setC({ ...c, products: e.target.value }); setSaved(false); }} className="block w-full min-h-28 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
+        <label className="block text-xs text-muted-foreground space-y-1">{t("Aktuelle Aktion / Aufhänger (optional)")}
+          <input value={c.hook} onChange={(e) => { setC({ ...c, hook: e.target.value }); setSaved(false); }} className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+        <div className="flex items-center gap-2"><Button type="submit" size="sm">{t("Vorgaben speichern")}</Button>{saved && <span role="status" className="text-xs text-muted-foreground">{t("Gespeichert.")}</span>}</div>
+      </form>
+    </details>
   );
 }

@@ -219,5 +219,19 @@
   "Simbabwe": "Zimbabwe",
   "Alle": "All",
   "Termine": "Callbacks",
-  "Mit Nummer": "With number"
+  "Mit Nummer": "With number",
+  "KI schreibt …": "AI is writing …",
+  "KI-Pitch neu erstellen": "Regenerate AI pitch",
+  "KI-Pitch erstellen": "Create AI pitch",
+  "KI-Pitch": "AI pitch",
+  "KI derzeit nicht erreichbar. Standard-Leitfaden verwenden.": "AI currently unavailable. Use the standard script.",
+  "KI-Guthaben aufgebraucht. Standard-Leitfaden verwenden.": "AI credits used up. Use the standard script.",
+  "KI gerade ausgelastet. Bitte gleich erneut versuchen.": "AI is busy. Please try again shortly.",
+  "KI-Antwort unvollständig. Bitte erneut versuchen.": "AI response incomplete. Please try again.",
+  "KI-Pitch fehlgeschlagen.": "AI pitch failed.",
+  "Was verkaufen wir? (Vorgaben für den KI-Pitch)": "What are we selling? (AI pitch settings)",
+  "Produkte (eins pro Zeile, mit kurzer Beschreibung und Zielgruppe)": "Products (one per line, with short description and target group)",
+  "Aktuelle Aktion / Aufhänger (optional)": "Current offer / hook (optional)",
+  "Vorgaben speichern": "Save settings",
+  "Gespeichert.": "Saved."
 }
