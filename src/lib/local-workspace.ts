@@ -9,7 +9,7 @@ export const STATUSES = [
   { id: "won", label: "Gewonnen" },
 ] as const;
 export type Status = (typeof STATUSES)[number]["id"];
-export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch };
+export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch; callLog?: string[] };
 export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean };
 export type Workspace = {
   version: 1;
@@ -39,6 +39,7 @@ function validCalls(value: unknown): Record<string, CallState> {
     return [[id, { status, note: call["note"],
       ...(typeof call["customerResponse"] === "string" ? { customerResponse: call["customerResponse"] } : {}),
       ...(typeof call["callbackAt"] === "string" ? { callbackAt: call["callbackAt"] } : {}),
+      ...(Array.isArray(call["callLog"]) ? { callLog: call["callLog"].filter((x): x is string => typeof x === "string") } : {}),
       ...(record(call["aiPitch"]) && typeof call["aiPitch"]["opener"] === "string" && Array.isArray(call["aiPitch"]["objections"]) ? { aiPitch: call["aiPitch"] as AiPitch } : {}),
     }]];
   }));
@@ -71,6 +72,15 @@ export function saveWorkspace(storage: StorageAccess, workspace: Workspace): boo
 export function updateCall(workspace: Workspace, id: string, patch: Partial<CallState>): Workspace {
   return { ...workspace, calls: { ...workspace.calls, [id]: { ...(workspace.calls[id] ?? { status: "new", note: "" }), ...patch } }, dirty: [...new Set([...workspace.dirty, id])] };
 }
+/** Zählt einen Anruf, sobald eine Rufnummer angetippt wird. */
+export function recordCall(workspace: Workspace, id: string, now: Date): Workspace {
+  return updateCall(workspace, id, { callLog: [...(workspace.calls[id]?.callLog ?? []), now.toISOString()] });
+}
+/** Anrufe am selben lokalen Kalendertag wie `day`. */
+export function callsOnDay(calls: Record<string, CallState>, day: Date): number {
+  const key = day.toDateString();
+  return Object.values(calls).reduce((n, c) => n + (c.callLog ?? []).filter((t) => new Date(t).toDateString() === key).length, 0);
+}
 export function queueSearch(workspace: Workspace, job: SearchJob): Workspace {
   if (workspace.searches.some((s) => JSON.stringify(s) === JSON.stringify(job))) return workspace;
   return { ...workspace, searches: [...workspace.searches, job] };
@@ -86,6 +96,7 @@ export function mergeRemote(workspace: Workspace, leads: Lead[], calls: Record<s
     return [id, { ...call,
       ...(local?.customerResponse !== undefined ? { customerResponse: local.customerResponse } : {}),
       ...(local?.callbackAt !== undefined ? { callbackAt: local.callbackAt } : {}),
+      ...(local?.callLog !== undefined || call.callLog !== undefined ? { callLog: [...new Set([...(call.callLog ?? []), ...(local?.callLog ?? [])])].sort() } : {}),
     }];
   }));
   const localPending = Object.fromEntries(workspace.dirty.flatMap((id) => {

@@ -233,5 +233,7 @@
   "Produkte (eins pro Zeile, mit kurzer Beschreibung und Zielgruppe)": "Products (one per line, with short description and target group)",
   "Aktuelle Aktion / Aufhänger (optional)": "Current offer / hook (optional)",
   "Vorgaben speichern": "Save settings",
-  "Gespeichert.": "Saved."
+  "Gespeichert.": "Saved.",
+  "Anrufe heute": "Calls today",
+  "{0}× angerufen": "called {0}×"
 }

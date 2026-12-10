@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { STATUSES, loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
@@ -261,7 +261,11 @@ function CallCenter() {
           </ul>}
         </section>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-11 gap-2">
+          <div data-testid="calls-today" className="flex flex-col items-start rounded-xl border border-primary/40 bg-primary/5 px-3 py-2">
+            <div className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="size-3" /> {t("Anrufe heute")}</div>
+            <div className="text-xl font-bold">{callsOnDay(state, new Date())}</div>
+          </div>
           {counts.map((c) => (
             <Button variant="ghost" key={c.id} aria-pressed={statusFilter === c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
               className={`h-auto flex-col items-start gap-0 rounded-xl border px-3 py-2 text-left transition ${statusFilter === c.id ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:bg-card"}`}>
@@ -300,10 +304,10 @@ function CallCenter() {
                       <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === l.id) ? t(l.category) : l.category} · {l.address}</div>
                       {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
                     </div>
-                    <span className="text-xs rounded-full border border-border px-2 py-1 shrink-0">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>
+                    <div className="flex flex-col items-end gap-1 shrink-0"><span className="text-xs rounded-full border border-border px-2 py-1">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>{(state[l.id]?.callLog?.length ?? 0) > 0 && <span data-testid={`calls-${l.id}`} className="text-xs text-muted-foreground"><Phone className="inline size-3" /> {t("{0}× angerufen", [state[l.id]?.callLog?.length ?? 0])}</span>}</div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
-                    {tel ? <a href={tel} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
+                    {tel ? <a href={tel} onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
                     {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
                     <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
                     {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}

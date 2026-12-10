@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, requestJson, editLead, deleteLead, type Workspace } from "../lib/local-workspace";
+import { loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, requestJson, editLead, deleteLead, recordCall, callsOnDay, type Workspace } from "../lib/local-workspace";
 
 const lead = { id: "real-1", name: "Testbetrieb", category: "Friseur", city: "Berlin", address: "Berlin", phone: "03012345", region: "DE" };
 const base: Workspace = { version: 1, leads: [lead], calls: {}, dirty: [], searches: [] };
@@ -60,5 +60,20 @@ describe("Lokaler Offline-Betrieb", () => {
   });
   it("meldet gesperrten Speicher statt erfolgreichen Speicherns", () => {
     expect(saveWorkspace({ getItem: () => null, setItem: () => { throw new Error("voll"); } }, base)).toBe(false);
+  });
+});describe("Gesprächszähler", () => {
+  it("zählt jeden Klick auf die Rufnummer und Anrufe von heute", () => {
+    const now = new Date("2026-12-10T10:00:00");
+    let ws = recordCall(base, lead.id, now);
+    ws = recordCall(ws, lead.id, new Date("2026-12-10T11:00:00"));
+    ws = recordCall(ws, lead.id, new Date("2026-12-09T11:00:00"));
+    expect(ws.calls[lead.id]?.callLog).toHaveLength(3);
+    expect(callsOnDay(ws.calls, now)).toBe(2);
+  });
+  it("behält gezählte Anrufe nach Neustart und Abgleich", () => {
+    const storage = memoryStorage();
+    saveWorkspace(storage, recordCall(base, lead.id, new Date("2026-12-10T10:00:00")));
+    const merged = mergeRemote({ ...loadWorkspace(storage), dirty: [] }, [lead], { [lead.id]: { status: "new", note: "" } });
+    expect(merged.calls[lead.id]?.callLog).toHaveLength(1);
   });
 });
