@@ -38,13 +38,18 @@ export function lovablePrompt(l: Lead, locale: "en" | "de" = "en"): string {
 export const lovableBuildUrl = (l: Lead, locale: "en" | "de" = "en") =>
   `https://lovable.dev/?autosubmit=true#prompt=${encodeURIComponent(lovablePrompt(l, locale))}`;
 
-export function mrerminPrompt(l: Lead, locale: "en" | "de" = "en"): string {
+/** Website language per lead country (the lead's local language, not the cockpit language). */
+const SITE_LANGUAGE: Record<string, "de" | "fr" | "nl" | "id"> = { DE: "de", AT: "de", CH: "de", LI: "de", LU: "fr", BE: "nl", ID: "id" };
+export const siteLanguage = (region: string) => SITE_LANGUAGE[region] ?? "en";
+
+export function mrerminPrompt(l: Lead, _locale?: "en" | "de"): string {
   const phone = displayPhone(l.phone, l.region);
-  return locale === "de"
-    ? [`${l.category} in ${l.city}.`, l.address && `Adresse: ${l.address}.`, phone && `Telefon: ${phone}.`,
-       "Moderne, mobile Website mit Leistungen, Über uns, Kontakt und Anfahrt. Website auf Deutsch."].filter(Boolean).join(" ")
-    : [`${l.category} in ${l.city}.`, l.address && `Address: ${l.address}.`, phone && `Phone: ${phone}.`,
-       "Modern, mobile website with services, about us, contact and directions. Website in English."].filter(Boolean).join(" ");
+  const lang = siteLanguage(l.region);
+  if (lang === "de") return [`${l.category} in ${l.city}.`, l.address && `Adresse: ${l.address}.`, phone && `Telefon: ${phone}.`,
+    "Moderne, mobile Website mit Leistungen, Über uns, Kontakt und Anfahrt. Website auf Deutsch."].filter(Boolean).join(" ");
+  const name = { en: "English", fr: "French", nl: "Dutch", id: "Indonesian" }[lang];
+  return [`${l.category} in ${l.city}.`, l.address && `Address: ${l.address}.`, phone && `Phone: ${phone}.`,
+    `Modern, mobile website with services, about us, contact and directions. Write all website text in ${name}.`].filter(Boolean).join(" ");
 }
 
 // Link-API von mrermin.de: name + prompt starten die KI-Generierung automatisch.

@@ -9,3 +9,11 @@ describe("mrerminBuildUrl", () => {
     expect(u.searchParams.get("ort")).toBe("Köln");
   });
 });
+describe("website language follows the lead's country", () => {
+  const base = { id: "1", name: "X", category: "Salon", city: "C", address: "", phone: null };
+  it("uses the local language regardless of cockpit language", () => {
+    expect(new URL(mrerminBuildUrl({ ...base, region: "AT" }, "en")).searchParams.get("prompt")).toContain("Website auf Deutsch");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "ZW" }, "de")).searchParams.get("prompt")).toContain("in English");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "ID" }, "de")).searchParams.get("prompt")).toContain("in Indonesian");
+  });
+});
