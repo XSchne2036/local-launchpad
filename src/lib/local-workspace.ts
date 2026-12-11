@@ -9,7 +9,7 @@ export const STATUSES = [
   { id: "won", label: "Gewonnen" },
 ] as const;
 export type Status = (typeof STATUSES)[number]["id"];
-export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch; callLog?: string[] };
+export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch; callLog?: string[]; previewUrl?: string };
 export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean; onlyPhone?: boolean };
 export type Workspace = {
   version: 1;
@@ -42,6 +42,7 @@ function validCalls(value: unknown): Record<string, CallState> {
     return [[id, { status, note: call["note"],
       ...(typeof call["customerResponse"] === "string" ? { customerResponse: call["customerResponse"] } : {}),
       ...(typeof call["callbackAt"] === "string" ? { callbackAt: call["callbackAt"] } : {}),
+      ...(typeof call["previewUrl"] === "string" ? { previewUrl: call["previewUrl"] } : {}),
       ...(Array.isArray(call["callLog"]) ? { callLog: call["callLog"].filter((x): x is string => typeof x === "string") } : {}),
       ...(record(call["aiPitch"]) && typeof call["aiPitch"]["opener"] === "string" && Array.isArray(call["aiPitch"]["objections"]) ? { aiPitch: call["aiPitch"] as AiPitch } : {}),
     }]];
@@ -104,6 +105,7 @@ export function mergeRemote(workspace: Workspace, leads: Lead[], calls: Record<s
     return [id, { ...call,
       ...(local?.customerResponse !== undefined ? { customerResponse: local.customerResponse } : {}),
       ...(local?.callbackAt !== undefined ? { callbackAt: local.callbackAt } : {}),
+      ...(local?.previewUrl !== undefined ? { previewUrl: local.previewUrl } : {}),
       ...(local?.callLog !== undefined || call.callLog !== undefined ? { callLog: [...new Set([...(call.callLog ?? []), ...(local?.callLog ?? [])])].sort() } : {}),
     }];
   }));

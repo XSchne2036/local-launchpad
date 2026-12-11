@@ -23,3 +23,4 @@
 - mergeSearchResults counts IDs, resets filters for additions: matches differ.
 - Website absent=unknown, null=none, string=URL: preserve backups.
 - lead-filters.ts shares telUrl checks: align counts.
+- Click-along walkthrough: WhatsApp text in `src/lib/walkthrough.ts` follows the lead's `siteLanguage`; the agent's meeting link is device-local, the draft link is CallState `previewUrl` (local wins on merge). Why: free calls via data, no telephony costs.

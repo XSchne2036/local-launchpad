@@ -4,7 +4,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2 } from "lucide-react";
+import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeSearchResults, importWorkspaceFile, editLead, deleteLead, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
@@ -17,6 +17,7 @@ import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
+import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText } from "@/lib/walkthrough";
 import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
 import { mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
@@ -280,6 +281,7 @@ function CallCenter() {
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
         <CampaignPanel />
+        <MeetPanel />
         <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
@@ -473,8 +475,10 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   const standardPitch = t("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? t("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
   const pitch = ai?.opener ?? standardPitch;
   const objections = ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: t(o.q), a: t(o.a) }));
-  const waText = t("Hallo {0}, hier ist die kostenlose Vorschau Ihrer neuen Webseite von LocalLift: ", [lead.name]);
-  const wa = whatsappUrl(lead.phone, lead.region, waText);
+  const [meetUrl, setMeetUrl] = useState<string | null>(null);
+  useEffect(() => { setMeetUrl(safeHttpUrl(loadMeetUrl(getSafeLocalStorage()))); }, []);
+  const preview = safeHttpUrl(st.previewUrl);
+  const wa = whatsappUrl(lead.phone, lead.region, walkthroughText(lead, preview, meetUrl));
   return (
     <section className="space-y-4">
       <div>
@@ -511,9 +515,38 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
         </div>
       </div>
       <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
-      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {t("Vorschau per WhatsApp senden")}</a>}
+      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2" data-testid="walkthrough">
+        <div className="text-sm font-semibold">{t("Mitklick-Vorführung")}</div>
+        <p className="text-xs text-muted-foreground">{t("Link senden und sagen: „Ich habe Ihnen gerade den Link geschickt – tippen Sie einfach mal drauf.“ Der Kunde scrollt selbst, Sie führen ihn mit der Stimme.")}</p>
+        <label className="block text-xs text-muted-foreground space-y-1">{t("Link zum Entwurf (von MrErmin)")}
+          <input type="text" inputMode="url" value={st.previewUrl ?? ""} onChange={(e) => onChange({ previewUrl: e.target.value })} placeholder="https://…" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+        {st.previewUrl && !preview && <p role="alert" className="text-xs text-destructive">{t("Bitte einen gültigen Link eintragen.")}</p>}
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {preview ? t("Entwurf per WhatsApp schicken") : t("Vorschau per WhatsApp senden")}</a>}
+        <div className="grid grid-cols-2 gap-2">
+          {preview && <a href={preview} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><ExternalLink className="size-4" /> {t("Entwurf öffnen")}</a>}
+          {meetUrl && <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><Video className="size-4" /> {t("Meeting öffnen")}</a>}
+        </div>
+      </div>
       {lead.email && <a href={mailtoUrl(lead, locale)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</a>}
     </section>
+  );
+}
+
+function MeetPanel() {
+  const { t } = useI18n();
+  const [url, setUrl] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { setUrl(loadMeetUrl(getSafeLocalStorage())); }, []);
+  if (url === null) return null;
+  return (
+    <details className="border-b border-border pb-4">
+      <summary className="text-sm font-semibold flex items-center gap-2 cursor-pointer"><Video className="size-4 text-primary" /> {t("Mein Meeting-Link (Google Meet / Zoom)")}</summary>
+      <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (url.trim() && !safeHttpUrl(url)) { setMsg("Bitte einen gültigen Link eintragen."); return; } saveMeetUrl(getSafeLocalStorage(), url); setMsg("Gespeichert."); }}>
+        <input type="text" inputMode="url" aria-label={t("Mein Meeting-Link (Google Meet / Zoom)")} value={url} onChange={(e) => { setUrl(e.target.value); setMsg(""); }} placeholder="https://meet.google.com/abc-defg-hij" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" />
+        <p className="text-xs text-muted-foreground">{t("Optional. Wird in jede WhatsApp-Vorschau mitgeschickt. Nur auf diesem Gerät gespeichert.")}</p>
+        <div className="flex items-center gap-2"><Button type="submit" size="sm">{t("Speichern")}</Button>{msg && <span role="status" className="text-xs text-muted-foreground">{t(msg)}</span>}</div>
+      </form>
+    </details>
   );
 }
 

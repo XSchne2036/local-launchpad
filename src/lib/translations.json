@@ -265,5 +265,15 @@
   "Anrufe": "Calls",
   "Letzter Anruf": "Last call",
   "unbekannt": "unknown",
-  "keine": "none"
+  "keine": "none",
+  "Mitklick-Vorführung": "Click-along walkthrough",
+  "Link senden und sagen: „Ich habe Ihnen gerade den Link geschickt – tippen Sie einfach mal drauf.“ Der Kunde scrollt selbst, Sie führen ihn mit der Stimme.": "Send the link and say: “I just sent you the link – go ahead and tap it.” The customer scrolls on their own while you guide them by voice.",
+  "Link zum Entwurf (von MrErmin)": "Draft link (from MrErmin)",
+  "Bitte einen gültigen Link eintragen.": "Please enter a valid link.",
+  "Entwurf per WhatsApp schicken": "Send draft via WhatsApp",
+  "Entwurf öffnen": "Open draft",
+  "Meeting öffnen": "Open meeting",
+  "Mein Meeting-Link (Google Meet / Zoom)": "My meeting link (Google Meet / Zoom)",
+  "Optional. Wird in jede WhatsApp-Vorschau mitgeschickt. Nur auf diesem Gerät gespeichert.": "Optional. Added to every WhatsApp preview. Saved on this device only.",
+  "Speichern": "Save"
 }
