@@ -81,6 +81,7 @@ function CallCenter() {
   const setStatusFilter = (value: LeadFilter) => void navigate({ search: (prev) => ({ ...prev, filter: value === "all" ? undefined : value }), replace: true });
   const [searchFocus, setSearchFocus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
+  const [restored, setRestored] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
   const leads = workspace.leads;
@@ -101,6 +102,11 @@ function CallCenter() {
     setStorageWarning(!storage.isPersistent());
     workspaceRef.current = loaded;
     setWorkspace(loaded);
+    const lastActive = storage.getItem("ll-active-lead-v1");
+    if (lastActive && loaded.leads.some((l) => l.id === lastActive)) { setActiveId(lastActive); setSearchFocus(lastActive); }
+    const lastSearch = storage.getItem("ll-search-input-v1");
+    if (lastSearch) { try { const v = JSON.parse(lastSearch) as { sq?: unknown; region?: unknown }; if (typeof v.sq === "string") setSq(v.sq); if (typeof v.region === "string") setSRegion(v.region); } catch { /* ignore */ } }
+    setRestored(true);
     const connection = () => setOnline(navigator.onLine);
     connection();
     window.addEventListener("online", connection);
@@ -123,6 +129,8 @@ function CallCenter() {
   const [pages, setPages] = useState(2);
   const [noWeb, setNoWeb] = useState(true);
   const [onlyPhone, setOnlyPhone] = useState(false);
+  useEffect(() => { if (restored && activeId) getSafeLocalStorage().setItem("ll-active-lead-v1", activeId); }, [restored, activeId]);
+  useEffect(() => { if (restored) getSafeLocalStorage().setItem("ll-search-input-v1", JSON.stringify({ sq, region: sRegion })); }, [restored, sq, sRegion]);
 
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState<Lead | null>(null);
