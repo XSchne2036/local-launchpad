@@ -17,10 +17,10 @@
 - Keep interface translations in the shared language context and bundled dictionary; hydrate language preference through safe-local-storage, and pass the selected locale to outgoing builder/email links without translating stored lead or call data. Why: language switching must work offline without hydration mismatches or altering customer records.
 - AI call pitches: prompt/parse logic in `src/lib/pitch.ts`, gateway call only in `pitch.server.ts` behind `pitch.functions.ts`, triggered by explicit click; the result is stored on the lead's CallState (`aiPitch`) and the static script stays the fallback. Why: zero wait during calls, offline-safe, no automatic spending.
 - Campaign ("what we sell") lives in browser storage via safe-local-storage, editable in the cockpit. Why: no mandatory database.
-- Call counter: every tap on a lead phone link appends a timestamp to CallState `callLog`; merges union local and remote logs. Why: counts survive reloads and syncs without a database.
+- Call counter: phone-link taps append to CallState `callLog`; merges union logs. Why: survives reloads/syncs.
 - Termin-Magnet ordering lives in `src/lib/call-queue.ts` (pure, tested): callbacks due within 60 min or overdue dock directly under the active lead, earliest first; won/rejected leads never dock. Why: agents reach callbacks naturally without popups.
 
 - mergeSearchResults counts IDs, resets filters for additions: matches differ.
 - Website absent=unknown, null=none, string=URL: preserve backups.
 - lead-filters.ts shares telUrl checks: align counts.
-- Click-along walkthrough: WhatsApp text in `src/lib/walkthrough.ts` follows the lead's `siteLanguage`; the agent's meeting link is device-local, the draft link is CallState `previewUrl` (local wins on merge). Why: free calls via data, no telephony costs.
+- Walkthrough text (`walkthrough.ts`) uses `siteLanguage`; meeting link device-local, draft link CallState `previewUrl`. Why: free calls.
