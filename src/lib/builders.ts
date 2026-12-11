@@ -71,9 +71,13 @@ export function mrerminBuildUrl(l: Lead, locale: "en" | "de" = "en"): string {
   return `${MRERMIN_URL}/entwurf?${p.toString()}`;
 }
 
-export function mailtoUrl(l: Lead, locale: "en" | "de" = "en"): string {
+export function mailDraft(l: Lead, locale: "en" | "de" = "en"): { subject: string; body: string } {
   const subject = locale === "de" ? `Ihre neue Webseite – ${l.name}` : `Your new website – ${l.name}`;
   const body = locale === "de" ? `Hallo,\n\nwir haben kostenlos eine moderne Vorschau-Webseite für ${l.name} erstellt. Gerne zeige ich sie Ihnen.\n\nMit freundlichen Grüßen` : `Hello,\n\nwe have created a free, modern preview website for ${l.name}. I'd be happy to show it to you.\n\nKind regards`;
+  return { subject, body };
+}
+export function mailtoUrl(l: Lead, locale: "en" | "de" = "en"): string {
+  const { subject, body } = mailDraft(l, locale);
   return `mailto:${l.email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 

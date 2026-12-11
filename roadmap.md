@@ -34,5 +34,5 @@
 - [x] Suchpasswort und Entsperrformular entfernt; automatischer Sitzungsschutz ohne Anmeldung und gemeinsame 15-Sekunden-Suchpause je laufender Instanz. 34 Tests und Browserprüfung bestanden; kein garantiertes Gratis-Kontingent.
 - [x] Google-Liveprüfung in der Vorschau: ein Suchaufruf ohne Cookies lieferte 20 echte Treffer; Daten nach Neuladen erhalten. Veröffentlichte Adresse nicht separat geprüft.
 - [x] 15 Sekunden Anfangs-Cooldown und Suchpause browserseitig eingebaut; tabübergreifende Sperre, Enter/erneute Suche, Neuladen und Offline-Suchaufträge geprüft (17 Tests und Browserprüfung, keine Google-Abfrage).
-- [ ] Automatischen E-Mail-Versand ersetzen: aktuell nur Mail-Client-Entwürfe; wartet auf Auswahl/Konfiguration eines Worker-kompatiblen Versanddienstes
+- [x] E-Mail-Versand über eigene SMTP-Zugangsdaten des Agenten; mit Test-Mailserver geprüft, echter Anbieter (Gmail o. ä.) nicht geprüft
 - [ ] Frühere Site-/Claim-/Versions-/Übersetzungs-/Tunnel-Sonderfunktionen: nicht portiert; Builder-Rückmeldungen/Hosting-Zugang fehlen, alte JSON-Dateien erhalten

@@ -19,7 +19,9 @@ import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib
 import { generatePitch } from "@/lib/pitch.functions";
 import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText } from "@/lib/walkthrough";
 import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
-import { mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
+import { sendEmail } from "@/lib/smtp.functions";
+import { loadSmtp, saveSmtp, defaultPort, EMPTY_SMTP, type SmtpSettings } from "@/lib/smtp";
+import { mrerminBuildUrl, mailtoUrl, mailDraft, vcardText, type Lead } from "@/lib/builders";
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>): { filter?: string; country?: string; q?: string } => ({
@@ -282,6 +284,7 @@ function CallCenter() {
         </form>}
         <CampaignPanel />
         <MeetPanel />
+        <SmtpPanel />
         <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
@@ -527,7 +530,7 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
           {meetUrl && <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><Video className="size-4" /> {t("Meeting öffnen")}</a>}
         </div>
       </div>
-      {lead.email && <a href={mailtoUrl(lead, locale)} className="flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</a>}
+      {lead.email && <EmailComposer lead={lead} />}
     </section>
   );
 }
@@ -565,6 +568,70 @@ function CampaignPanel() {
         <label className="block text-xs text-muted-foreground space-y-1">{t("Aktuelle Aktion / Aufhänger (optional)")}
           <input value={c.hook} onChange={(e) => { setC({ ...c, hook: e.target.value }); setSaved(false); }} className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
         <div className="flex items-center gap-2"><Button type="submit" size="sm">{t("Vorgaben speichern")}</Button>{saved && <span role="status" className="text-xs text-muted-foreground">{t("Gespeichert.")}</span>}</div>
+      </form>
+    </details>
+  );
+}
+
+function EmailComposer({ lead }: { lead: Lead }) {
+  const { t, locale } = useI18n();
+  const send = useServerFn(sendEmail);
+  const [open, setOpen] = useState(false);
+  const [smtp, setSmtp] = useState<SmtpSettings | null>(null);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const start = () => { const d = mailDraft(lead, locale); setSubject(d.subject); setBody(d.body); setSmtp(loadSmtp(getSafeLocalStorage())); setMsg(null); setOpen(true); };
+  const submit = async () => {
+    if (!smtp || !lead.email) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await send({ data: { smtp, to: lead.email, subject, text: body } });
+      setMsg(r.ok ? { ok: true, text: t("E-Mail gesendet an {0}.", [lead.email]) } : { ok: false, text: t(r.error) });
+    } catch { setMsg({ ok: false, text: t("E-Mail konnte nicht gesendet werden – SMTP-Einstellungen prüfen.") }); }
+    finally { setBusy(false); }
+  };
+  if (!open) return <button type="button" onClick={start} className="w-full flex items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-secondary"><Mail className="size-4" /> {t("Follow-up per E-Mail")}</button>;
+  return (
+    <div className="rounded-xl border border-border p-3 space-y-2" data-testid="email-composer">
+      <div className="text-xs text-muted-foreground">{t("An:")} {lead.email}</div>
+      <input aria-label={t("Betreff")} value={subject} onChange={(e) => setSubject(e.target.value)} className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm" />
+      <textarea aria-label={t("Nachricht")} value={body} onChange={(e) => setBody(e.target.value)} className="block w-full min-h-32 rounded-md border border-border bg-background p-2 text-sm" />
+      {!smtp && <p className="text-xs text-muted-foreground">{t("Noch keine SMTP-Einstellungen hinterlegt – oben unter „Meine E-Mail (SMTP)“ eintragen oder das E-Mail-Programm nutzen.")}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" disabled={!smtp || busy || !subject.trim() || !body.trim()} onClick={() => void submit()}>{busy ? t("Wird gesendet…") : t("Jetzt senden")}</Button>
+        <a href={`mailto:${lead.email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className="inline-flex items-center rounded-md border border-border px-3 text-xs hover:bg-secondary">{t("Im E-Mail-Programm öffnen")}</a>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("Schließen")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function SmtpPanel() {
+  const { t } = useI18n();
+  const [s, setS] = useState<SmtpSettings | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { setS(loadSmtp(getSafeLocalStorage()) ?? EMPTY_SMTP); }, []);
+  if (!s) return null;
+  const set = (p: Partial<SmtpSettings>) => { setS({ ...s, ...p }); setMsg(""); };
+  const field = "block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground";
+  return (
+    <details className="border-b border-border pb-4">
+      <summary className="text-sm font-semibold flex items-center gap-2 cursor-pointer"><Mail className="size-4 text-primary" /> {t("Meine E-Mail (SMTP)")}</summary>
+      <form className="mt-3 grid sm:grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); if (!s.host.trim() || !/^\S+@\S+\.\S+$/.test(s.fromEmail)) { setMsg("Bitte Server und Absender-Adresse eintragen."); return; } saveSmtp(getSafeLocalStorage(), s); setMsg("Gespeichert."); }}>
+        <label className="text-xs text-muted-foreground space-y-1">{t("SMTP-Server")}<input value={s.host} onChange={(e) => set({ host: e.target.value })} placeholder="smtp.gmail.com" className={field} /></label>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs text-muted-foreground space-y-1">{t("Verschlüsselung")}<select value={s.security} onChange={(e) => { const v = e.target.value as SmtpSettings["security"]; set({ security: v, port: defaultPort(v) }); }} className={field}><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">{t("Keine")}</option></select></label>
+          <label className="text-xs text-muted-foreground space-y-1">{t("Port")}<input type="number" value={s.port} onChange={(e) => set({ port: Number(e.target.value) || 0 })} className={field} /></label>
+        </div>
+        <label className="text-xs text-muted-foreground space-y-1">{t("Benutzername")}<input value={s.user} autoComplete="username" onChange={(e) => set({ user: e.target.value })} className={field} /></label>
+        <label className="text-xs text-muted-foreground space-y-1">{t("Passwort / App-Passwort")}<input type="password" autoComplete="current-password" value={s.pass} onChange={(e) => set({ pass: e.target.value })} className={field} /></label>
+        <label className="text-xs text-muted-foreground space-y-1">{t("Absender-Adresse")}<input type="email" value={s.fromEmail} onChange={(e) => set({ fromEmail: e.target.value })} className={field} /></label>
+        <label className="text-xs text-muted-foreground space-y-1">{t("Absender-Name")}<input value={s.fromName} onChange={(e) => set({ fromName: e.target.value })} className={field} /></label>
+        <p className="sm:col-span-2 text-xs text-muted-foreground">{t("Nur auf diesem Gerät gespeichert und nur beim Senden übertragen. Bei Gmail ein App-Passwort verwenden.")}</p>
+        <div className="sm:col-span-2 flex items-center gap-2"><Button type="submit" size="sm">{t("Speichern")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => { saveSmtp(getSafeLocalStorage(), null); setS(EMPTY_SMTP); setMsg("Entfernt."); }}>{t("Entfernen")}</Button>{msg && <span role="status" className="text-xs text-muted-foreground">{t(msg)}</span>}</div>
       </form>
     </details>
   );
