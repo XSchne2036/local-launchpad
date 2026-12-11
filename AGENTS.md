@@ -23,5 +23,5 @@
 - mergeSearchResults counts IDs, resets filters for additions: matches differ.
 - Website absent=unknown, null=none, string=URL: preserve backups.
 - lead-filters.ts shares telUrl checks: align counts.
-- Walkthrough text (`walkthrough.ts`) uses `siteLanguage`; meeting link device-local, draft link CallState `previewUrl`. Why: free calls.
+- Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.

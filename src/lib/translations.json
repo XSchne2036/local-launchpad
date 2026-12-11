@@ -300,5 +300,17 @@
   "Bitte Server und Absender-Adresse eintragen.": "Please enter server and sender address.",
   "Anmeldung beim Mailserver fehlgeschlagen – Benutzername/Passwort prüfen.": "Mail server login failed – check username/password.",
   "Mailserver nicht erreichbar – Server, Port und Verschlüsselung prüfen.": "Mail server unreachable – check server, port and encryption.",
-  "E-Mail konnte nicht gesendet werden – SMTP-Einstellungen prüfen.": "Email could not be sent – check SMTP settings."
+  "E-Mail konnte nicht gesendet werden – SMTP-Einstellungen prüfen.": "Email could not be sent – check SMTP settings.",
+  "Kostenloser Videocall (Jitsi)": "Free video call (Jitsi)",
+  "Jitsi ist kostenlos; Internetdaten können kosten. Keine normalen Telefonanrufe.": "Jitsi is free; internet data may cost money. No regular phone calls.",
+  "Videocall-Link erstellen": "Create video call link",
+  "Videocall-Link": "Video call link",
+  "Videocall-Link kopieren": "Copy video call link",
+  "Link auf diesem Gerät gespeichert.": "Link saved on this device.",
+  "Link nur vorübergehend gespeichert – bitte kopieren.": "Link stored temporarily only – please copy it.",
+  "Link konnte nicht erstellt werden. Bitte erneut versuchen.": "Could not create link. Please try again.",
+  "Zuerst „Meeting öffnen“ und bei Jitsi anmelden, etwa mit Google. Danach den Kunden einladen; er braucht kein Konto. Mikrofon freigeben. Mit dem Link können andere beitreten – nur dem Kunden senden.": "First open the meeting and sign in to Jitsi, for example with Google. Then invite the customer; they do not need an account. Allow microphone access. Others can join with the link – share only with the customer.",
+  "Am Handy: Kunde öffnet den Entwurf selbst. Falls beim Wechsel in den Browser der Ton stoppt, die kostenlose Jitsi-App verwenden.": "On mobile: the customer opens the preview themselves. If audio stops when switching to the browser, use the free Jitsi app.",
+  "Videocall per WhatsApp einladen": "Invite to video call via WhatsApp",
+  "Videocall-Einladung einfügen": "Insert video call invitation"
 }

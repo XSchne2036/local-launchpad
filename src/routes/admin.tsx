@@ -17,7 +17,7 @@ import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
-import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText } from "@/lib/walkthrough";
+import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText, loadLeadMeeting, createLeadMeeting, meetingInvitation } from "@/lib/walkthrough";
 import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
 import { sendEmail } from "@/lib/smtp.functions";
 import { loadSmtp, saveSmtp, defaultPort, EMPTY_SMTP, type SmtpSettings } from "@/lib/smtp";
@@ -487,9 +487,18 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   const pitch = ai?.opener ?? standardPitch;
   const objections = ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: t(o.q), a: t(o.a) }));
   const [meetUrl, setMeetUrl] = useState<string | null>(null);
-  useEffect(() => { setMeetUrl(safeHttpUrl(loadMeetUrl(getSafeLocalStorage()))); }, []);
+  const [jitsiUrl, setJitsiUrl] = useState<string | null>(null);
+  const [meetingMessage, setMeetingMessage] = useState("");
+  useEffect(() => {
+    const storage = getSafeLocalStorage();
+    setMeetUrl(safeHttpUrl(loadMeetUrl(storage)));
+    setJitsiUrl(loadLeadMeeting(storage, lead.id));
+    setMeetingMessage("");
+  }, [lead.id]);
   const preview = safeHttpUrl(st.previewUrl);
-  const wa = whatsappUrl(lead.phone, lead.region, walkthroughText(lead, preview, meetUrl));
+  const currentMeeting = jitsiUrl ?? meetUrl;
+  const invitation = currentMeeting ? meetingInvitation(lead, currentMeeting, preview) : null;
+  const wa = whatsappUrl(lead.phone, lead.region, invitation ?? walkthroughText(lead, preview, null));
   return (
     <section className="space-y-4">
       <div>
@@ -532,13 +541,34 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
         <label className="block text-xs text-muted-foreground space-y-1">{t("Link zum Entwurf (von MrErmin)")}
           <input type="text" inputMode="url" value={st.previewUrl ?? ""} onChange={(e) => onChange({ previewUrl: e.target.value })} placeholder="https://…" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
         {st.previewUrl && !preview && <p role="alert" className="text-xs text-destructive">{t("Bitte einen gültigen Link eintragen.")}</p>}
-        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {preview ? t("Entwurf per WhatsApp schicken") : t("Vorschau per WhatsApp senden")}</a>}
+        <div className="space-y-2" data-testid="jitsi-meeting">
+          <div className="text-sm font-semibold">{t("Kostenloser Videocall (Jitsi)")}</div>
+          <p className="text-xs text-muted-foreground">{t("Jitsi ist kostenlos; Internetdaten können kosten. Keine normalen Telefonanrufe.")}</p>
+          {!jitsiUrl && <Button type="button" variant="outline" className="w-full" onClick={() => {
+            try {
+              const storage = getSafeLocalStorage();
+              setJitsiUrl(createLeadMeeting(storage, lead.id));
+              setMeetingMessage(storage.isPersistent() ? "Link auf diesem Gerät gespeichert." : "Link nur vorübergehend gespeichert – bitte kopieren.");
+            } catch { setMeetingMessage("Link konnte nicht erstellt werden. Bitte erneut versuchen."); }
+          }}><Video className="size-4" /> {t("Videocall-Link erstellen")}</Button>}
+          {jitsiUrl && <>
+            <input aria-label={t("Videocall-Link")} readOnly value={jitsiUrl} className="w-full min-w-0 rounded-md border border-border bg-background p-2 text-xs" onFocus={(e) => e.target.select()} />
+            <Button type="button" size="sm" variant="outline" className="w-full" onClick={async () => {
+              try { await navigator.clipboard.writeText(jitsiUrl); setMeetingMessage("Kopiert."); }
+              catch { setMeetingMessage("Kopieren nicht verfügbar. Text bitte markieren und kopieren."); }
+            }}><Copy className="size-3" /> {t("Videocall-Link kopieren")}</Button>
+            <p className="text-xs text-muted-foreground">{t("Zuerst „Meeting öffnen“ und bei Jitsi anmelden, etwa mit Google. Danach den Kunden einladen; er braucht kein Konto. Mikrofon freigeben. Mit dem Link können andere beitreten – nur dem Kunden senden.")}</p>
+            <p className="text-xs text-muted-foreground">{t("Am Handy: Kunde öffnet den Entwurf selbst. Falls beim Wechsel in den Browser der Ton stoppt, die kostenlose Jitsi-App verwenden.")}</p>
+          </>}
+          {meetingMessage && <p role="status" className="text-xs text-muted-foreground">{t(meetingMessage)}</p>}
+        </div>
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {currentMeeting ? t("Videocall per WhatsApp einladen") : preview ? t("Entwurf per WhatsApp schicken") : t("Vorschau per WhatsApp senden")}</a>}
         <div className="grid grid-cols-2 gap-2">
           {preview && <a href={preview} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><ExternalLink className="size-4" /> {t("Entwurf öffnen")}</a>}
-          {meetUrl && <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><Video className="size-4" /> {t("Meeting öffnen")}</a>}
+          {currentMeeting && <a href={currentMeeting} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><Video className="size-4" /> {t("Meeting öffnen")}</a>}
         </div>
       </div>
-      {lead.email && <EmailComposer lead={lead} />}
+      {lead.email && <EmailComposer lead={lead} invitation={invitation} />}
     </section>
   );
 }
@@ -581,7 +611,7 @@ function CampaignPanel() {
   );
 }
 
-function EmailComposer({ lead }: { lead: Lead }) {
+function EmailComposer({ lead, invitation }: { lead: Lead; invitation: string | null }) {
   const { t, locale } = useI18n();
   const send = useServerFn(sendEmail);
   const [open, setOpen] = useState(false);
@@ -606,6 +636,7 @@ function EmailComposer({ lead }: { lead: Lead }) {
       <div className="text-xs text-muted-foreground">{t("An:")} {lead.email}</div>
       <input aria-label={t("Betreff")} value={subject} onChange={(e) => setSubject(e.target.value)} className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm" />
       <textarea aria-label={t("Nachricht")} value={body} onChange={(e) => setBody(e.target.value)} className="block w-full min-h-32 rounded-md border border-border bg-background p-2 text-sm" />
+      {invitation && <Button type="button" size="sm" variant="outline" onClick={() => setBody((previous) => previous.includes(invitation) ? previous : `${previous}\n\n${invitation}`)}>{t("Videocall-Einladung einfügen")}</Button>}
       {!smtp && <p className="text-xs text-muted-foreground">{t("Noch keine SMTP-Einstellungen hinterlegt – oben unter „Meine E-Mail (SMTP)“ eintragen oder das E-Mail-Programm nutzen.")}</p>}
       {msg && <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p>}
       <div className="flex flex-wrap gap-2">

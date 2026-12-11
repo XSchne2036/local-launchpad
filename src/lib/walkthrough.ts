@@ -16,6 +16,37 @@ export function safeHttpUrl(raw: string | null | undefined): string | null {
 export const loadMeetUrl = (s: StorageAccess) => s.getItem(KEY) ?? "";
 export const saveMeetUrl = (s: StorageAccess, url: string) => s.setItem(KEY, url.trim());
 
+const leadMeetingKey = (id: string) => `ll-jitsi-v1:${encodeURIComponent(id)}`;
+const JITSI_URL = /^https:\/\/meet\.jit\.si\/LocalLift-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Links contain no customer data and are generated only on an explicit click. */
+export function loadLeadMeeting(s: StorageAccess, id: string): string | null {
+  const url = s.getItem(leadMeetingKey(id));
+  return url && JITSI_URL.test(url) ? url : null;
+}
+
+export function createLeadMeeting(s: StorageAccess, id: string): string {
+  const saved = loadLeadMeeting(s, id);
+  if (saved) return saved;
+  const url = `https://meet.jit.si/LocalLift-${crypto.randomUUID()}`;
+  s.setItem(leadMeetingKey(id), url);
+  return url;
+}
+
+const INVITATION = {
+  en: "Hi {n}, please join our video call using this link. I will join first. We can look at the preview together on your device:",
+  de: "Hallo {n}, hier ist der Link zu unserem Videocall. Ich betrete den Raum zuerst. Wir können die Vorschau gemeinsam auf Ihrem Gerät ansehen:",
+  fr: "Bonjour {n}, voici le lien pour notre appel vidéo. Je rejoindrai la salle en premier. Nous pourrons regarder l'aperçu ensemble sur votre appareil :",
+  nl: "Hallo {n}, hier is de link voor ons videogesprek. Ik ga eerst de ruimte in. We kunnen het voorbeeld samen op uw apparaat bekijken:",
+  id: "Halo {n}, berikut tautan panggilan video kita. Saya akan masuk terlebih dahulu. Kita bisa melihat pratinjau bersama di perangkat Anda:",
+  it: "Buongiorno {n}, ecco il link alla nostra videochiamata. Entrerò per primo. Potremo guardare l'anteprima insieme sul suo dispositivo:",
+} as const;
+
+export function meetingInvitation(lead: Lead, meetUrl: string, previewUrl: string | null): string {
+  const language = siteLanguage(lead.region, `${lead.city} ${lead.address}`);
+  return [INVITATION[language].replace("{n}", lead.name), meetUrl, previewUrl].filter(Boolean).join("\n");
+}
+
 const TEXT = {
   en: { hi: "Hi {n}, as promised here is the free live preview of your new website. Just tap it and scroll through while we talk:", meet: "Our video call:" },
   de: { hi: "Hallo {n}, wie besprochen hier die kostenlose Live-Vorschau Ihrer neuen Webseite. Einfach antippen und während des Gesprächs durchscrollen:", meet: "Unser Videocall:" },

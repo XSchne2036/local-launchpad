@@ -1,5 +1,7 @@
 # Aktuelle Aufgaben
 
+- [x] Automatische Jitsi-Links je Lead, WhatsApp- und E-Mail-Einladungen, lokale Wiederverwendung und Hinweise zu Gastgeber-Anmeldung/Datenkosten; 77 Tests und Handyprüfung inklusive Neuladen, Sprachwechsel und Öffnen bestanden. Echter Audiocall auf dem Agenten-Handy nicht geprüft.
+
 - [x] Echte Such-Übernahmezahlen und Speicherhinweise, Fokus auf neue Treffer, Ohne-Website- und Mit-Nummer-Filter, optionaler Nummernfilter bei Suche; 67 Tests und Handy-/Desktopprüfung mit kontrollierten Suchantworten, Neuladen, Website-Änderung, Rückrufsprung und gesperrtem Speicher bestanden. E-Mail-Versand unverändert; keine echte Google-Abfrage in dieser Prüfung.
 
 - [x] Lovable- und beide Batch-Aktionen entfernt; MrErmin als einzige Hauptaktion zur Seitenerstellung erhalten. Desktop/Mobil, Onboarding-Link und Kundeneingaben geprüft; Sprachtests und automatischer Build erfolgreich.
