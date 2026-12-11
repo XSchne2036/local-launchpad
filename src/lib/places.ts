@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COUNTRIES, normalizePhone } from "./phone";
+import { COUNTRIES, normalizePhone, telUrl } from "./phone";
 import type { Lead } from "./builders";
 
 export const searchInput = z.object({
@@ -7,6 +7,7 @@ export const searchInput = z.object({
   region: z.string().refine((code) => COUNTRIES.some((country) => country.code === code)),
   pages: z.number().int().min(1).max(5),
   noWeb: z.boolean(),
+  onlyPhone: z.boolean().optional(),
 });
 
 const place = z.object({
@@ -29,9 +30,11 @@ export function placesToLeads(places: Place[], input: z.infer<typeof searchInput
       id: item.id, name: item.displayName?.text ?? "", category: (item.primaryType ?? "Unternehmen").replace(/_/g, " "),
       city: input.query.split(/\s+in\s+/i).pop() ?? "", address: item.formattedAddress ?? "",
       phone: normalizePhone(item.internationalPhoneNumber ?? item.nationalPhoneNumber, input.region),
+      website: item.websiteUri?.trim() || null,
       rating: item.rating ?? null, rating_count: item.userRatingCount ?? null,
       google_maps_uri: item.googleMapsUri ?? null, region: input.region,
-    }));
+    }))
+    .filter((lead) => !input.onlyPhone || !!telUrl(lead.phone, lead.region));
 }
 
 /** Old Python JSON rows remain importable; no Python process is needed. */
@@ -46,6 +49,7 @@ export function legacyLeads(value: unknown): Lead[] {
       city: String(r['city'] ?? r['source_query'] ?? "").split(" in ").pop() ?? "", address: String(r['address'] ?? ""),
       phone: normalizePhone(typeof r['phone'] === "string" ? r['phone'] : null, region),
       email: typeof r['email'] === "string" ? r['email'] : null, region,
+      ...(typeof r['website'] === "string" ? { website: r['website'].trim() || null } : r['website'] === null ? { website: null } : {}),
       rating: typeof r['rating'] === "number" ? r['rating'] : null,
       rating_count: typeof r['rating_count'] === "number" ? r['rating_count'] : null,
       google_maps_uri: typeof r['google_maps_uri'] === "string" ? r['google_maps_uri'] : null,

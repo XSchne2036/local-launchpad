@@ -19,3 +19,7 @@
 - Campaign ("what we sell") lives in browser storage via safe-local-storage, editable in the cockpit. Why: no mandatory database.
 - Call counter: every tap on a lead phone link appends a timestamp to CallState `callLog`; merges union local and remote logs. Why: counts survive reloads and syncs without a database.
 - Termin-Magnet ordering lives in `src/lib/call-queue.ts` (pure, tested): callbacks due within 60 min or overdue dock directly under the active lead, earliest first; won/rejected leads never dock. Why: agents reach callbacks naturally without popups.
+
+- mergeSearchResults counts IDs, resets filters for additions: matches differ.
+- Website absent=unknown, null=none, string=URL: preserve backups.
+- lead-filters.ts shares telUrl checks: align counts.

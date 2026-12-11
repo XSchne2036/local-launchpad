@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeRemote, importWorkspaceFile, editLead, deleteLead, type Status, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeSearchResults, importWorkspaceFile, editLead, deleteLead, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
+import { hasCallLink, hasNoWebsite, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
 import { callbackUrgency, orderQueue, type Urgency } from "@/lib/call-queue";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
@@ -19,6 +20,11 @@ import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pi
 import { mrerminBuildUrl, mailtoUrl, vcardText, type Lead } from "@/lib/builders";
 
 export const Route = createFileRoute("/admin")({
+  validateSearch: (search: Record<string, unknown>): { filter?: string; country?: string; q?: string } => ({
+    ...(typeof search["filter"] === "string" ? { filter: search["filter"] } : {}),
+    ...(typeof search["country"] === "string" ? { country: search["country"] } : {}),
+    ...(typeof search["q"] === "string" ? { q: search["q"] } : {}),
+  }),
   component: CallCenter,
   head: () => ({
     meta: [
@@ -61,9 +67,15 @@ function CallCenter() {
   const workspaceRef = useRef(workspace);
   const [storageWarning, setStorageWarning] = useState(false);
   const [online, setOnline] = useState(true);
-  const [country, setCountry] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "callbacks" | "phone" | Status>("all");
-  const [q, setQ] = useState("");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const country = search.country ?? "all";
+  const q = search.q ?? "";
+  const statusFilter: LeadFilter = ["all", "callbacks", "phone", "no_website", ...STATUSES.map((s) => s.id)].includes(search.filter ?? "") ? search.filter as LeadFilter : "all";
+  const setCountry = (value: string) => void navigate({ search: (prev) => ({ ...prev, country: value === "all" ? undefined : value }), replace: true });
+  const setQ = (value: string) => void navigate({ search: (prev) => ({ ...prev, q: value || undefined }), replace: true });
+  const setStatusFilter = (value: LeadFilter) => void navigate({ search: (prev) => ({ ...prev, filter: value === "all" ? undefined : value }), replace: true });
+  const [searchFocus, setSearchFocus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
@@ -75,7 +87,9 @@ function CallCenter() {
     setWorkspace(next);
     const storage = getSafeLocalStorage();
     const saved = saveWorkspace(storage, next);
-    setStorageWarning(!saved || !storage.isPersistent());
+    const persistent = saved && storage.isPersistent();
+    setStorageWarning(!persistent);
+    return persistent;
   };
   useEffect(() => {
     const storage = getSafeLocalStorage();
@@ -104,6 +118,7 @@ function CallCenter() {
   const [sRegion, setSRegion] = useState("DE");
   const [pages, setPages] = useState(2);
   const [noWeb, setNoWeb] = useState(true);
+  const [onlyPhone, setOnlyPhone] = useState(false);
 
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState<Lead | null>(null);
@@ -124,6 +139,7 @@ function CallCenter() {
       city: String(fields.get("city") ?? "").trim(), address: String(fields.get("address") ?? "").trim(),
       phone: String(fields.get("phone") ?? "").trim() || null, email: String(fields.get("email") ?? "").trim() || null,
       region: String(fields.get("region") ?? editing.region),
+      ...websiteFields(fields),
     };
     if (!lead.name) return;
     persist(editLead(workspaceRef.current, lead));
@@ -151,7 +167,7 @@ function CallCenter() {
 
   const runScraper = async (queued?: SearchJob) => {
     if (searchPending.current) return;
-    const job = queued ?? { query: sq.trim(), region: sRegion, pages, noWeb };
+    const job = queued ?? { query: sq.trim(), region: sRegion, pages, noWeb, onlyPhone };
     if (!job.query) { setMsg({ text: t("Bitte Suchbegriff eingeben, z. B. „Friseur in Berlin“."), ok: false }); return; }
     if (!navigator.onLine) {
       persist(queueSearch(workspaceRef.current, job));
@@ -168,10 +184,17 @@ function CallCenter() {
         if (result.code === "cooldown" || result.code === "quota") cooldown.deferUntil(result.retryAt);
         throw new Error(result.error);
       }
-      const next = mergeRemote(workspaceRef.current, result.leads, {});
-      persist({ ...next, searches: result.quota ? next.searches : next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
+      const report = mergeSearchResults(workspaceRef.current, result.leads);
+      const next = report.workspace;
+      const added = new Set(report.addedIds);
+      const persistent = persist({ ...next, leads: [...next.leads.filter((l) => added.has(l.id)), ...next.leads.filter((l) => !added.has(l.id))], searches: result.quota ? next.searches : next.searches.filter((s) => JSON.stringify(s) !== JSON.stringify(job)) });
+      if (report.addedIds[0]) {
+        await navigate({ search: { filter: "new" }, replace: true });
+        setActiveId(report.addedIds[0]);
+        setSearchFocus(report.addedIds[0]);
+      }
       if (result.quota) cooldown.deferUntil(result.quota.retryAt);
-      setMsg({ text: t("{0} gefunden, {1} passende Leads. Ergebnisse lokal gespeichert.{2}", [result.total, result.leads.length, result.quota ? t(" Stundenlimit erreicht (10 von 10 Google-Abfragen); weitere Seiten nicht abgerufen. Suchauftrag bleibt gespeichert.") : ""]), ok: !result.quota });
+      setMsg({ text: t("{0} gefunden, {1} passend: {2} neue Leads hinzugefügt, {3} bestehende aktualisiert, {4} wegen lokaler Änderungen oder Löschungen übersprungen. Insgesamt {5} Leads. {6}{7}", [result.total, result.leads.length, report.added, report.updated, report.skipped, next.leads.length, persistent ? t("In diesem Browser gespeichert.") : t("Nur vorübergehend verfügbar – bitte Sicherung herunterladen."), result.quota ? t(" Stundenlimit erreicht (10 von 10 Google-Abfragen); weitere Seiten nicht abgerufen. Suchauftrag bleibt gespeichert.") : ""]), ok: !result.quota && persistent });
     } catch (error) {
       setMsg({ text: t("{0} Suchauftrag bleibt für einen erneuten Klick gespeichert. Keine Treffer erfunden.", [error instanceof Error ? t(error.message) : t("Suche nicht ausgeführt.")]), ok: false });
     } finally { searchPending.current = false; setBusy(false); }
@@ -184,6 +207,7 @@ function CallCenter() {
       category: String(fields.get("category") ?? "").trim(), city: String(fields.get("city") ?? "").trim(),
       address: String(fields.get("address") ?? "").trim(), phone: String(fields.get("phone") ?? "").trim() || null,
       email: String(fields.get("email") ?? "").trim() || null, region: sRegion,
+      ...websiteFields(fields),
     };
     if (!lead.name) return;
     persist({ ...workspaceRef.current, leads: [...workspaceRef.current.leads, lead] });
@@ -202,20 +226,25 @@ function CallCenter() {
 
   const urgencyOf = (l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now);
   const filtered = useMemo(() => leads.filter((l) => {
-    const st = state[l.id]?.status ?? "new";
     return (country === "all" || l.region === country)
-      && (statusFilter === "all" || (statusFilter === "callbacks" ? !!state[l.id]?.callbackAt : statusFilter === "phone" ? !!l.phone : st === statusFilter))
+      && matchesLeadFilter(l, state[l.id], statusFilter)
       && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
   }), [leads, state, country, statusFilter, q]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now]);
+  useEffect(() => {
+    if (!searchFocus || !visible.some((lead) => lead.id === searchFocus)) return;
+    document.getElementById(`lead-${searchFocus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setSearchFocus(null);
+  }, [searchFocus, visible]);
   const nextDue = useMemo(() => leads.map((l) => ({ l, u: urgencyOf(l) })).filter((x): x is { l: Lead; u: Urgency } => !!x.u).sort((a, b) => a.u.minutes - b.u.minutes)[0], [leads, state, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = leads.find((l) => l.id === activeId) ?? visible[0];
   const counts: { id: typeof statusFilter; label: string; n: number }[] = [
     { id: "all", label: "Alle", n: leads.length },
     { id: "callbacks", label: "Termine", n: leads.filter((l) => !!state[l.id]?.callbackAt).length },
-    { id: "phone", label: "Mit Nummer", n: leads.filter((l) => !!l.phone).length },
+    { id: "phone", label: "Mit Nummer", n: leads.filter(hasCallLink).length },
+    { id: "no_website", label: "Ohne Website", n: leads.filter(hasNoWebsite).length },
     ...STATUSES.map((s) => ({ id: s.id, label: s.label, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length })),
   ];
 
@@ -244,6 +273,7 @@ function CallCenter() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <input key={key} name={key} aria-label={label} placeholder={label} required={key === "name"} type={key === "email" ? "email" : "text"} className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm" />)}
           </div>
+          <WebsiteFields />
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
         <CampaignPanel />
@@ -256,6 +286,7 @@ function CallCenter() {
             </select>
             <label className="text-sm flex items-center gap-1">{t("Seiten")}<input aria-label={t("Seiten")} type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
             <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> {t("nur ohne Website")}</label>
+            <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={onlyPhone} onChange={(e) => setOnlyPhone(e.target.checked)} /> {t("nur mit wählbarer Nummer")}</label>
             <Button onClick={() => void runScraper()} disabled={busy || (online && cooldown.seconds > 0)} className="min-w-36 tabular-nums">{busy ? t("Bitte warten…") : online && cooldown.seconds > 0 ? t("Suchen in {0}", [cooldown.seconds >= 60 ? `${Math.ceil(cooldown.seconds / 60)} min` : `${cooldown.seconds}s`]) : t("Suchen")}</Button>
           </div>
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-primary" : "text-destructive"}`}>{t(msg.text)}</p>}
@@ -268,7 +299,7 @@ function CallCenter() {
           </ul>}
         </section>
 
-        <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-11 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-6 gap-2">
           <div data-testid="calls-today" className="flex flex-col items-start rounded-xl border border-primary/40 bg-primary/5 px-3 py-2">
             <div className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="size-3" /> {t("Anrufe heute")}</div>
             <div className="text-xl font-bold">{callsOnDay(state, new Date())}</div>
@@ -296,7 +327,7 @@ function CallCenter() {
         <div className="max-w-4xl">
           {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
             <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
-            <Button size="sm" variant="secondary" onClick={() => { setActiveId(nextDue.l.id); document.querySelector(`[data-testid="lead-${nextDue.l.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{t("Zum Termin")}</Button>
+            <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: {}, replace: true }); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
           </div>}
           <ul className="space-y-2">
             {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
@@ -308,7 +339,7 @@ function CallCenter() {
               const lastCall = calls.at(-1);
               const urgency = urgencyOf(l);
               return (
-                <li key={l.id} data-testid={`lead-${l.id}`}
+                <li key={l.id} id={`lead-${l.id}`} data-testid={`lead-${l.id}`}
                   className={`rounded-xl border p-4 transition cursor-pointer ${urgency?.level === "due" ? "border-red-500 border-2 bg-red-500/15" : urgency ? "border-amber-400 border-2 bg-amber-400/15" : active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"} ${active?.id === l.id && urgency ? "ring-3 ring-primary" : ""}`}
                   onClick={() => setActiveId(l.id)}>
                   <CockpitErrorBoundary>
@@ -320,6 +351,7 @@ function CallCenter() {
                     <div className="min-w-0">
                       <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>
                       <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === l.id) ? t(l.category) : l.category} · {l.address}</div>
+                      <div className="text-xs text-muted-foreground mt-1">{hasNoWebsite(l) ? t("Keine Website bei Google hinterlegt / bestätigt") : l.website ? t("Website vorhanden") : t("Website-Status unbekannt")}</div>
                       {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0 text-right">
@@ -342,6 +374,7 @@ function CallCenter() {
                       {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-muted-foreground space-y-1 block">{label}<input name={key} defaultValue={editing[key] ?? ""} required={key === "name"} type={key === "email" ? "email" : "text"} className="block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>)}
                       <label className="text-xs text-muted-foreground space-y-1">{t("Land")}<select name="region" defaultValue={editing.region} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)} (+{c.dial})</option>)}</select></label>
                     </div>
+                    <WebsiteFields lead={editing} />
                     <div className="flex gap-2"><Button type="submit" size="sm">{t("Änderungen speichern")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>{t("Abbrechen")}</Button></div>
                   </form>}
                   <div className="mt-4 grid sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
@@ -364,6 +397,19 @@ function CallCenter() {
       </main>
     </div>
   );
+}
+
+function websiteFields(fields: FormData): Pick<Lead, "website"> {
+  const website = String(fields.get("website") ?? "").trim();
+  return { website: website || (fields.get("noWebsite") ? null : undefined) };
+}
+
+function WebsiteFields({ lead }: { lead?: Lead }) {
+  const { t } = useI18n();
+  return <div className="space-y-2">
+    <label className="block text-xs text-muted-foreground">{t("Website-Adresse (optional)")}<input name="website" type="url" defaultValue={lead?.website ?? ""} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
+    <label className="flex items-center gap-2 text-sm"><input name="noWebsite" type="checkbox" defaultChecked={lead ? hasNoWebsite(lead) : false} />{t("Keine Website bestätigt (sonst unbekannt)")}</label>
+  </div>;
 }
 
 function downloadJson(workspace: Workspace) {

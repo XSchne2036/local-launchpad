@@ -10,6 +10,16 @@ const empty: Workspace = { version: 1, leads: [], calls: {}, dirty: [], searches
 const base: Workspace = { ...empty, leads: [lead] };
 
 describe("Einheitliche lokale Dateisicherung", () => {
+  it("erhält unbekannte, fehlende und vorhandene Websites beim Dateiabgleich", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "locallift-"));
+    try {
+      const ws: Workspace = { ...base, leads: [lead, { ...lead, id: "none", website: null }, { ...lead, id: "site", website: "https://example.test" }], searches: [{ query: "Friseur", region: "DE", pages: 1, noWeb: true, onlyPhone: true }] };
+      await syncLocalWorkspace(ws, directory);
+      const restored = await syncLocalWorkspace(empty, directory);
+      expect(restored.leads).toEqual(ws.leads);
+      expect(restored.searches).toEqual(ws.searches);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  });
   it("speichert Kundenantwort und Rückruftermin ohne Python und erhält sie nach Neustart", async () => {
     const directory = await mkdtemp(join(tmpdir(), "locallift-"));
     try {

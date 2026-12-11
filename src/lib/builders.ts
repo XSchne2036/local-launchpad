@@ -8,6 +8,8 @@ export type Lead = {
   city: string;
   address: string;
   phone: string | null;
+  /** undefined: unknown (old backups); null: no website listed; string: website URL. */
+  website?: string | null;
   email?: string | null;
   rating?: number | null;
   rating_count?: number | null;

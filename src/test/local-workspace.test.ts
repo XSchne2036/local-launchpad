@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, requestJson, editLead, deleteLead, recordCall, callsOnDay, type Workspace } from "../lib/local-workspace";
+import { loadWorkspace, saveWorkspace, updateCall, queueSearch, mergeRemote, mergeSearchResults, importWorkspaceFile, requestJson, editLead, deleteLead, recordCall, callsOnDay, type Workspace } from "../lib/local-workspace";
 
 const lead = { id: "real-1", name: "Testbetrieb", category: "Friseur", city: "Berlin", address: "Berlin", phone: "03012345", region: "DE" };
 const base: Workspace = { version: 1, leads: [lead], calls: {}, dirty: [], searches: [] };
@@ -8,6 +8,34 @@ function memoryStorage() {
   return { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => { entries.set(key, value); } };
 }
 describe("Lokaler Offline-Betrieb", () => {
+  it("unterscheidet 21 passende Treffer von tatsächlich neu hinzugefügten IDs", () => {
+    const results = Array.from({ length: 21 }, (_, i) => ({ ...lead, id: `result-${i}` }));
+    const first = mergeSearchResults(base, results);
+    expect(first.added).toBe(21);
+    expect(first.workspace.leads).toHaveLength(22);
+    const repeated = mergeSearchResults(first.workspace, results);
+    expect(repeated.added).toBe(0);
+    expect(repeated.updated).toBe(21);
+    expect(repeated.workspace.leads).toHaveLength(22);
+  });
+  it("zählt lokale Änderungen und Löschungen als übersprungen, nicht neu", () => {
+    const local = deleteLead(editLead(base, { ...lead, name: "Korrigiert" }), "deleted");
+    const report = mergeSearchResults(local, [lead, { ...lead, id: "deleted" }, { ...lead, id: "fresh" }, { ...lead, id: "fresh" }]);
+    expect(report).toMatchObject({ added: 1, updated: 0, skipped: 2, addedIds: ["fresh"] });
+    expect(report.workspace.leads.find((l) => l.id === lead.id)?.name).toBe("Korrigiert");
+    expect(report.workspace.leads.some((l) => l.id === "deleted")).toBe(false);
+  });
+  it("erhält alte und neue Website-Daten beim Speichern und Importieren", () => {
+    const storage = memoryStorage();
+    const ws: Workspace = { ...base, leads: [lead, { ...lead, id: "none", website: null }, { ...lead, id: "site", website: "https://example.test" }] };
+    expect(saveWorkspace(storage, ws)).toBe(true);
+    expect(loadWorkspace(storage).leads).toEqual(ws.leads);
+    expect(importWorkspaceFile({ ...base, leads: [] }, JSON.parse(JSON.stringify(ws))).leads).toEqual(ws.leads);
+    expect(() => importWorkspaceFile(base, { ...ws, leads: [{ ...lead, website: 123 }] })).toThrow();
+  });
+  it("meldet auch still verlorene Speicher-Schreibvorgänge", () => {
+    expect(saveWorkspace({ getItem: () => null, setItem: () => {} }, base)).toBe(false);
+  });
   it("speichert Kundenantwort pro Eintrag und erhält sie beim Abgleich", () => {
     const storage = memoryStorage();
     saveWorkspace(storage, updateCall(base, lead.id, { customerResponse: "Bitte Angebot schicken" }));
@@ -46,6 +74,14 @@ describe("Lokaler Offline-Betrieb", () => {
     const next = queueSearch(queueSearch(base, job), job);
     expect(next.searches).toEqual([job]);
     expect(next.leads).toEqual([lead]);
+  });
+  it("erhält den optionalen Nummernfilter eines Suchauftrags beim Neuladen und Import", () => {
+    const storage = memoryStorage();
+    const job = { query: "Friseur", region: "DE", pages: 1, noWeb: false, onlyPhone: true };
+    const queued = queueSearch(base, job);
+    saveWorkspace(storage, queued);
+    expect(loadWorkspace(storage).searches).toEqual([job]);
+    expect(importWorkspaceFile(base, queued).searches).toEqual([job]);
   });
   it("kontaktiert keinen externen Dienst ohne Internet", async () => {
     const fetcher = vi.fn();

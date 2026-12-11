@@ -10,7 +10,7 @@ export const STATUSES = [
 ] as const;
 export type Status = (typeof STATUSES)[number]["id"];
 export type CallState = { status: Status; note: string; customerResponse?: string; callbackAt?: string; aiPitch?: AiPitch; callLog?: string[] };
-export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean };
+export type SearchJob = { query: string; region: string; pages: number; noWeb: boolean; onlyPhone?: boolean };
 export type Workspace = {
   version: 1;
   leads: Lead[];
@@ -30,6 +30,9 @@ function isLead(value: unknown): value is Lead {
   return record(value) && ["id", "name", "category", "city", "address", "region"].every((key) => typeof value[key] === "string")
     && (value["phone"] === null || typeof value["phone"] === "string");
 }
+function validWebsite(value: unknown): boolean {
+  return record(value) && (value["website"] === undefined || value["website"] === null || typeof value["website"] === "string");
+}
 function validCalls(value: unknown): Record<string, CallState> {
   if (!record(value)) return {};
   return Object.fromEntries(Object.entries(value).flatMap(([id, call]) => {
@@ -46,7 +49,8 @@ function validCalls(value: unknown): Record<string, CallState> {
 }
 function isSearch(value: unknown): value is SearchJob {
   return record(value) && typeof value["query"] === "string" && typeof value["region"] === "string"
-    && typeof value["pages"] === "number" && value["pages"] >= 1 && value["pages"] <= 5 && typeof value["noWeb"] === "boolean";
+    && typeof value["pages"] === "number" && value["pages"] >= 1 && value["pages"] <= 5 && typeof value["noWeb"] === "boolean"
+    && (value["onlyPhone"] === undefined || typeof value["onlyPhone"] === "boolean");
 }
 export function loadWorkspace(storage: StorageAccess, initial: Lead[] = []): Workspace {
   const empty: Workspace = { version: 1, leads: initial, calls: {}, dirty: [], searches: [] };
@@ -57,7 +61,7 @@ export function loadWorkspace(storage: StorageAccess, initial: Lead[] = []): Wor
     if (!record(value) || value["version"] !== 1) return empty;
     return {
       version: 1,
-      leads: Array.isArray(value["leads"]) ? value["leads"].filter(isLead) : initial,
+      leads: Array.isArray(value["leads"]) ? value["leads"].filter((lead): lead is Lead => isLead(lead) && validWebsite(lead)) : initial,
       calls: validCalls(value["calls"]),
       dirty: Array.isArray(value["dirty"]) ? value["dirty"].filter((id): id is string => typeof id === "string") : [],
       searches: Array.isArray(value["searches"]) ? value["searches"].filter(isSearch) : [],
@@ -67,7 +71,11 @@ export function loadWorkspace(storage: StorageAccess, initial: Lead[] = []): Wor
   } catch { return empty; }
 }
 export function saveWorkspace(storage: StorageAccess, workspace: Workspace): boolean {
-  try { storage.setItem(KEY, JSON.stringify(workspace)); return true; } catch { return false; }
+  try {
+    const serialized = JSON.stringify(workspace);
+    storage.setItem(KEY, serialized);
+    return storage.getItem(KEY) === serialized;
+  } catch { return false; }
 }
 export function updateCall(workspace: Workspace, id: string, patch: Partial<CallState>): Workspace {
   return { ...workspace, calls: { ...workspace.calls, [id]: { ...(workspace.calls[id] ?? { status: "new", note: "" }), ...patch } }, dirty: [...new Set([...workspace.dirty, id])] };
@@ -109,6 +117,15 @@ export function mergeRemote(workspace: Workspace, leads: Lead[], calls: Record<s
 export function editLead(workspace: Workspace, lead: Lead): Workspace {
   return { ...workspace, leads: workspace.leads.map((l) => l.id === lead.id ? lead : l), editedLeads: [...new Set([...(workspace.editedLeads ?? []), lead.id])] };
 }
+
+/** Count unique accepted IDs, not Google's matching-result count. Merge precedence stays unchanged. */
+export function mergeSearchResults(workspace: Workspace, leads: Lead[]) {
+  const unique = [...new Map(leads.map((lead) => [lead.id, lead])).values()];
+  const existing = new Set(workspace.leads.map((lead) => lead.id));
+  const skipped = unique.filter((lead) => workspace.deletedLeads?.includes(lead.id) || workspace.editedLeads?.includes(lead.id)).length;
+  const addedIds = unique.filter((lead) => !existing.has(lead.id) && !workspace.deletedLeads?.includes(lead.id) && !workspace.editedLeads?.includes(lead.id)).map((lead) => lead.id);
+  return { workspace: mergeRemote(workspace, unique, {}), addedIds, added: addedIds.length, updated: unique.length - skipped - addedIds.length, skipped };
+}
 export function deleteLead(workspace: Workspace, id: string): Workspace {
   const calls = { ...workspace.calls };
   delete calls[id];
@@ -129,7 +146,7 @@ export function importWorkspaceFile(workspace: Workspace, value: unknown): Works
     }
     return mergeRemote(workspace, leads, calls);
   }
-  if (!record(value) || value['version'] !== 1 || !Array.isArray(value['leads']) || !value['leads'].every(isLead) || !record(value['calls']) || !Array.isArray(value['searches']) || !value['searches'].every(isSearch)) throw new Error("Keine gültige LocalLift-Sicherung oder frühere leads.json-Datei.");
+  if (!record(value) || value['version'] !== 1 || !Array.isArray(value['leads']) || !value['leads'].every((lead) => isLead(lead) && validWebsite(lead)) || !record(value['calls']) || !Array.isArray(value['searches']) || !value['searches'].every(isSearch)) throw new Error("Keine gültige LocalLift-Sicherung oder frühere leads.json-Datei.");
   const restored = loadWorkspace({ getItem: (key) => key === KEY ? JSON.stringify(value) : null, setItem: () => {} });
   if (Object.keys(restored.calls).length !== Object.keys(value['calls']).length) throw new Error("Ungültige Gesprächsdaten; Import nicht ausgeführt.");
   const deletedLeads = [...new Set([...(workspace.deletedLeads ?? []), ...(restored.deletedLeads ?? [])])];
