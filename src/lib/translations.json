@@ -251,5 +251,19 @@
   "Keine Website bestätigt (sonst unbekannt)": "No website confirmed (otherwise unknown)",
   "In diesem Browser gespeichert.": "Saved in this browser.",
   "Nur vorübergehend verfügbar – bitte Sicherung herunterladen.": "Only temporarily available — please download a backup.",
-  "{0} gefunden, {1} passend: {2} neue Leads hinzugefügt, {3} bestehende aktualisiert, {4} wegen lokaler Änderungen oder Löschungen übersprungen. Insgesamt {5} Leads. {6}{7}": "{0} found, {1} matching: {2} new leads added, {3} existing updated, {4} skipped due to local edits or deletions. {5} leads in total. {6}{7}"
+  "{0} gefunden, {1} passend: {2} neue Leads hinzugefügt, {3} bestehende aktualisiert, {4} wegen lokaler Änderungen oder Löschungen übersprungen. Insgesamt {5} Leads. {6}{7}": "{0} found, {1} matching: {2} new leads added, {3} existing updated, {4} skipped due to local edits or deletions. {5} leads in total. {6}{7}",
+  "Excel-Export": "Excel export",
+  "Wiedervorlage": "Snooze",
+  "+1 Std": "+1 hr",
+  "Morgen": "Tomorrow",
+  "In 2 Tagen": "In 2 days",
+  "Nächste Woche": "Next week",
+  "Erledigt": "Done",
+  "Firma": "Company",
+  "Website": "Website",
+  "Status": "Status",
+  "Anrufe": "Calls",
+  "Letzter Anruf": "Last call",
+  "unbekannt": "unknown",
+  "keine": "none"
 }

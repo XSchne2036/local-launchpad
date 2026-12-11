@@ -12,7 +12,8 @@ import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { hasCallLink, hasNoWebsite, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
-import { callbackUrgency, orderQueue, type Urgency } from "@/lib/call-queue";
+import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooze, type Urgency } from "@/lib/call-queue";
+import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
@@ -231,7 +232,8 @@ function CallCenter() {
       && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
   }), [leads, state, country, statusFilter, q]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const visible = useMemo(() => orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now]);
+  const visible = useMemo(() => statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now, statusFilter]);
+  const snooze = (id: string, option: Snooze | "done") => update(id, { callbackAt: option === "done" ? "" : snoozeCallback(state[id]?.callbackAt, option, new Date()) });
   useEffect(() => {
     if (!searchFocus || !visible.some((lead) => lead.id === searchFocus)) return;
     document.getElementById(`lead-${searchFocus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -264,6 +266,7 @@ function CallCenter() {
         <div className="flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
+          <Button variant="outline" onClick={() => downloadCsv(leadsCsv(leads, state, (s) => t(s)))}><Download /> {t("Excel-Export")}</Button>
           <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> {t("Daten importieren")}</Button>
           <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label={t("Sicherung importieren")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
           <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> {t("Lead anlegen")}</Button>
@@ -328,6 +331,7 @@ function CallCenter() {
           {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
             <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
             <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: {}, replace: true }); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
+            <SnoozeButtons onSnooze={(o) => snooze(nextDue.l.id, o)} />
           </div>}
           <ul className="space-y-2">
             {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
@@ -346,6 +350,7 @@ function CallCenter() {
                   {urgency && <div data-testid={`due-${l.id}`} className={`mb-2 rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide ${urgency.level === "due" ? "bg-red-600 text-white animate-pulse" : "bg-amber-300 text-amber-950"}`}>
                     {urgency.minutes <= 0 ? t("🔥 Sales Call – Rückruf jetzt fällig · {0}", [formatCallTime(state[l.id]?.callbackAt ?? "", locale)]) : t("⏰ Sales Call – Rückruf in {0} Min · {1}", [urgency.minutes, formatCallTime(state[l.id]?.callbackAt ?? "", locale)])}
                     {(state[l.id]?.customerResponse || state[l.id]?.note) ? <span className="block normal-case font-semibold tracking-normal truncate">{state[l.id]?.customerResponse || state[l.id]?.note}</span> : null}
+                    {urgency.minutes <= 10 && <div className="mt-1 normal-case tracking-normal"><SnoozeButtons onSnooze={(o) => snooze(l.id, o)} /></div>}
                   </div>}
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
                     <div className="min-w-0">
@@ -410,6 +415,20 @@ function WebsiteFields({ lead }: { lead?: Lead }) {
     <label className="block text-xs text-muted-foreground">{t("Website-Adresse (optional)")}<input name="website" type="url" defaultValue={lead?.website ?? ""} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>
     <label className="flex items-center gap-2 text-sm"><input name="noWebsite" type="checkbox" defaultChecked={lead ? hasNoWebsite(lead) : false} />{t("Keine Website bestätigt (sonst unbekannt)")}</label>
   </div>;
+}
+
+function SnoozeButtons({ onSnooze }: { onSnooze: (o: Snooze | "done") => void }) {
+  const { t } = useI18n();
+  const opts: [Snooze | "done", string][] = [["hour", "+1 Std"], ["tomorrow", "Morgen"], ["twoDays", "In 2 Tagen"], ["week", "Nächste Woche"], ["done", "Erledigt"]];
+  return <span className="flex flex-wrap gap-1" aria-label={t("Wiedervorlage")}>{opts.map(([o, label]) => <button key={o} type="button" onClick={(e) => { e.stopPropagation(); onSnooze(o); }} className="rounded-md border border-current/40 bg-background/20 px-2 py-0.5 text-xs font-semibold hover:bg-background/40">{t(label)}</button>)}</span>;
+}
+
+function downloadCsv(csv: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `locallift-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function downloadJson(workspace: Workspace) {

@@ -25,3 +25,27 @@ export function orderQueue<T extends { id: string }>(items: T[], activeId: strin
   const at = rest.findIndex((i) => i.id === activeId);
   return at === -1 ? [...magnets, ...rest] : [...rest.slice(0, at + 1), ...magnets, ...rest.slice(at + 1)];
 }
+
+/** Chronological callback order for the "Termine" filter: earliest (overdue) first, leads without a valid time last. */
+export function sortByCallback<T extends { id: string }>(items: T[], callbackOf: (item: T) => string | undefined): T[] {
+  const time = (i: T) => { const t = new Date(callbackOf(i) ?? "").getTime(); return Number.isNaN(t) ? Infinity : t; };
+  return [...items].sort((a, b) => time(a) - time(b));
+}
+
+export type Snooze = "hour" | "tomorrow" | "twoDays" | "week";
+
+function localInput(d: Date) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** New callback time (datetime-local format). +1 hour counts from now; day options keep the original time of day. */
+export function snoozeCallback(callbackAt: string | undefined, option: Snooze, now: Date): string {
+  if (option === "hour") return localInput(new Date(now.getTime() + 3600000));
+  const base = new Date(callbackAt ?? "");
+  const d = Number.isNaN(base.getTime()) ? new Date(now) : base;
+  const target = new Date(now);
+  target.setHours(d.getHours(), d.getMinutes(), 0, 0);
+  target.setDate(target.getDate() + (option === "tomorrow" ? 1 : option === "twoDays" ? 2 : 7));
+  return localInput(target);
+}

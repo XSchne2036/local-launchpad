@@ -16,3 +16,22 @@ describe("call queue", () => {
     expect(order.map((i) => i.id)).toEqual(["a", "b", "e", "d", "c"]);
   });
 });
+
+import { snoozeCallback, sortByCallback } from "@/lib/call-queue";
+import { leadsCsv } from "@/lib/export-csv";
+describe("callback sorting and snooze", () => {
+  it("sorts the Termine filter chronologically, overdue first", () => {
+    const at: Record<string, string> = { a: "2026-12-11T09:00", b: "2026-12-10T13:00", c: "2026-12-10T16:00" };
+    expect(sortByCallback([{ id: "a" }, { id: "x" }, { id: "b" }, { id: "c" }], (i) => at[i.id]).map((i) => i.id)).toEqual(["b", "c", "a", "x"]);
+  });
+  it("snoozes from now or to a later day at the same time", () => {
+    expect(snoozeCallback("2026-12-10T13:30", "hour", now)).toBe("2026-12-10T15:00");
+    expect(snoozeCallback("2026-12-10T13:30", "tomorrow", now)).toBe("2026-12-11T13:30");
+    expect(snoozeCallback("2026-12-10T13:30", "week", now)).toBe("2026-12-17T13:30");
+  });
+  it("exports leads as Excel CSV", () => {
+    const csv = leadsCsv([{ id: "1", name: 'A "B"', category: "", city: "X", address: "", phone: "+49", region: "DE", website: null }], { "1": { status: "callback", note: "n", callLog: ["2026-12-10T14:00:00Z"] } }, (s) => s);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain('"A ""B""";"+49";"DE";"X";"";"";"keine";"callback";"";"1";"2026-12-10 14:00"');
+  });
+});
