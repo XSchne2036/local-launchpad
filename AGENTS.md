@@ -26,4 +26,4 @@
 - Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
-- Dialer: dialer.ts; URL view; local progress. Swipe direction→outcome lives in tested swipe.ts; SwipeCard is gesture-only. Why: one source for swipe meanings.
+- Dialer: dialer.ts; URL view; local progress. Swipe meanings: tested swipe.ts.
