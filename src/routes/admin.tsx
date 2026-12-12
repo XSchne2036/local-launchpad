@@ -4,7 +4,11 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink } from "lucide-react";
+import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink, Menu, Heart, PhoneOff, SkipForward, ChevronUp } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
+import { SwipeCard, type SwipeCardHandle } from "@/components/swipe-card";
+import { SWIPE_OUTCOME, type SwipeDir } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
 import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeSearchResults, importWorkspaceFile, editLead, deleteLead, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
@@ -83,6 +87,7 @@ function CallCenter() {
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [callbackDraft, setCallbackDraft] = useState("");
   const [runnerMessage, setRunnerMessage] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const country = search.country ?? "all";
   const q = search.q ?? "";
   const statusFilter: LeadFilter = ["all", "callbacks", "phone", "no_website", ...STATUSES.map((s) => s.id)].includes(search.filter ?? "") ? search.filter as LeadFilter : "all";
@@ -304,21 +309,23 @@ function CallCenter() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/40 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-6 min-h-16 py-3 grid grid-cols-[auto_minmax(0,1fr)] sm:flex items-center sm:justify-between gap-x-4 gap-y-1">
+        <div className="max-w-7xl mx-auto px-6 min-h-14 py-2 grid grid-cols-[minmax(0,1fr)_auto] sm:flex items-center sm:justify-between gap-x-4 gap-y-1">
           <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /><img src={logo.url} alt="Mr. Ermin" width={28} height={28} className="size-7 rounded-md bg-white object-contain" /> LocalLift</Link>
-          <h1 className="font-display font-bold text-lg min-w-0 break-words">{t("Akquise-Cockpit")}</h1>
-          <LanguageSwitch />
-          <span className="text-xs text-muted-foreground col-span-2 sm:ml-auto">{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</span>
+          <h1 className="hidden sm:block font-display font-bold text-lg min-w-0 break-words">{t("Akquise-Cockpit")}</h1>
+          <span className="hidden sm:inline text-xs text-muted-foreground sm:ml-auto">{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</span>
+          <Button variant="outline" size="icon" className="col-start-2 justify-self-end row-start-1" aria-label={t("Menü öffnen")} onClick={() => setMenuOpen(true)}><Menu /></Button>
         </div>
       </header>
 
-      <main className={`max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4 ${view === "dialer" ? "pb-64" : ""}`}>
+      <main className={`max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4 ${view === "dialer" ? "pb-6" : ""}`}>
         <nav aria-label={t("Arbeitsansicht")} className="grid grid-cols-3 gap-2 max-w-4xl">
           {([["dialer", "Power-Dialer"], ["pipeline", "Pipeline / CRM"], ["list", "Liste & Suche"]] as const).map(([id, label]) => <Button key={id} variant={view === id ? "default" : "outline"} className="h-auto min-h-12 whitespace-normal" aria-pressed={view === id} onClick={() => setView(id)}>{t(label)}</Button>)}
         </nav>
         {storageWarning && <p role="alert" className="text-sm text-destructive">{t("Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.")}</p>}
-        <details className="rounded-xl border border-border p-3">
-          <summary className="cursor-pointer text-sm font-semibold">{t("Einstellungen & Datensicherung")}</summary>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetContent side="right" className="w-[92vw] sm:max-w-lg overflow-y-auto space-y-4">
+            <SheetHeader><SheetTitle>{t("Einstellungen & Datensicherung")}</SheetTitle><SheetDescription>{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</SheetDescription></SheetHeader>
+            <LanguageSwitch />
         <div className="mt-3 flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
@@ -337,13 +344,15 @@ function CallCenter() {
         </form>}
         <CampaignPanel />
         <SmtpPanel />
-        </details>
         <MeetPanel lead={runnerLead} onSetup={async (lead) => {
+          setMenuOpen(false);
           createLeadMeeting(getSafeLocalStorage(), lead.id);
           saveSession([], []); setActiveId(lead.id); setMeetingVersion((v) => v + 1);
           await navigate({ search: (prev) => ({ ...prev, view: "dialer" }), replace: true });
           setSearchFocus(lead.id);
         }} />
+          </SheetContent>
+        </Sheet>
         {view === "list" && <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
@@ -380,7 +389,7 @@ function CallCenter() {
           ))}
         </div>}
 
-        <div className="flex flex-wrap gap-3 items-center">
+        {view !== "dialer" && <div className="flex flex-wrap gap-3 items-center">
           <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
             <Search className="size-4 text-muted-foreground shrink-0" />
             <input aria-label={t("Suche")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Name, Stadt, Branche")} className="bg-transparent outline-hidden text-sm w-full" />
@@ -389,7 +398,7 @@ function CallCenter() {
             <option value="all">{t("Alle Länder")}</option>
             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
           </select>
-        </div>
+        </div>}
 
         {view === "pipeline" && <section aria-label={t("Pipeline / CRM")} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {STATUSES.map((phase) => {
@@ -406,22 +415,15 @@ function CallCenter() {
             </article>;
           })}
         </section>}
-        {view === "dialer" && <section className="max-w-4xl rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-2">
-          <h2 className="font-semibold">{t("Ein Kontakt. Ein Ergebnis. Weiter.")}</h2>
-          <p className="text-sm text-muted-foreground">{t("1. WhatsApp öffnen oder Videocall erstellen. 2. Mit dem Leitfaden sprechen. 3. Ergebnis unten speichern.")}</p>
-          <p className="text-xs">{t("{0} Kontakte verbleiben in dieser Auswahl", [runnerQueue.filter((l) => !completed.includes(l.id)).length])}</p>
-          <p className="text-xs text-muted-foreground">{t("WhatsApp öffnet den Chat; den Anruf starten Sie dort selbst. Normale Telefonanrufe können kosten.")}</p>
-          <Button variant="outline" size="sm" onClick={() => { saveSession([], []); setActiveId(""); setCallbackOpen(false); }}>{t("Auswahl neu starten")}</Button>
-        </section>}
         {view !== "pipeline" && <div className="max-w-4xl">
           {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
             <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
             <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: (prev) => ({ view: prev.view }), replace: true }); saveSession([], []); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
             <SnoozeButtons onSnooze={(o) => snooze(nextDue.l.id, o)} />
           </div>}
-          <ul className="space-y-2">
-            {(view === "dialer" ? !runnerLead : visible.length === 0) && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
-            {(view === "dialer" ? runnerLead ? [runnerLead] : [] : visible).map((l) => {
+          {view === "list" && <ul className="space-y-2">
+            {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
+            {visible.map((l) => {
               const st = state[l.id]?.status ?? "new";
               const wa = whatsappUrl(l.phone, l.region);
               const tel = telUrl(l.phone, l.region);
@@ -472,7 +474,7 @@ function CallCenter() {
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
-                  {(view === "dialer" || active?.id === l.id) && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
                     {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
                       <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
                     </div>}
@@ -482,33 +484,18 @@ function CallCenter() {
                 </li>
               );
             })}
-          </ul>
+          </ul>}
 
         </div>}
-        {view === "dialer" && runnerLead && <section aria-label={t("Gespräch abschließen")} className="fixed bottom-0 inset-x-0 z-20 border-t border-border bg-background p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-lg">
-          <div className="max-w-4xl mx-auto space-y-2">
-            <p className="text-xs font-semibold truncate">{runnerLead.name} · {t("Ergebnis speichern")}</p>
-            {callbackOpen && <div className="space-y-2">
-              <label className="block text-xs">{t("Neuer Rückruftermin")}<input aria-label={t("Neuer Rückruftermin")} type="datetime-local" value={callbackDraft} onChange={(e) => setCallbackDraft(e.target.value)} className="block w-full border border-border rounded-lg p-2 bg-background" /></label>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => advance("callback", snoozeCallback(undefined, "hour", new Date()))}>{t("+1 Std")}</Button>
-                <Button size="sm" onClick={() => advance("callback", snoozeCallback(undefined, "tomorrow", new Date()))}>{t("Morgen")}</Button>
-                <Button size="sm" onClick={() => { if (!callbackDraft || new Date(callbackDraft).getTime() <= Date.now()) { setRunnerMessage("Bitte einen zukünftigen Rückruftermin wählen."); return; } advance("callback", callbackDraft); }}>{t("Termin speichern & weiter")}</Button>
-                <Button size="sm" variant="ghost" onClick={() => setCallbackOpen(false)}>{t("Abbrechen")}</Button>
-              </div>
-            </div>}
-            {runnerMessage && <p role="status" className="text-xs">{t(runnerMessage)}</p>}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <Button variant="outline" onClick={() => advance("no_answer", "")}>{t("Nicht erreicht & weiter")}</Button>
-              <Button variant="outline" onClick={() => { setCallbackDraft(state[runnerLead.id]?.callbackAt ?? ""); setCallbackOpen(!callbackOpen); }}>{t("Rückruf planen")}</Button>
-              <Button variant="outline" onClick={() => { update(runnerLead.id, { status: "interested" }); setRunnerMessage("Interesse gespeichert. Demo senden, dann auf Weiter tippen."); document.querySelector('[data-testid="walkthrough"]')?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{t("Interesse / Demo")}</Button>
-              <Button variant="outline" onClick={() => advance("rejected", "")}>{t("Absage & weiter")}</Button>
-              <Button variant="outline" onClick={() => { const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); setCallbackOpen(false); setRunnerMessage("Kontakt ans Ende gestellt."); }}>{t("Überspringen")}</Button>
-              <Button onClick={() => advance()}>{t("Weiter")}</Button>
-            </div>
-            <p className="text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Es wird nicht automatisch gewählt.")}</p>
-          </div>
-        </section>}
+        {view === "dialer" && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
+          remaining={runnerQueue.filter((l) => !completed.includes(l.id)).length}
+          onCall={(id) => persist(recordCall(workspaceRef.current, id, new Date()))}
+          onUpdate={(id, patch) => update(id, patch)}
+          onOutcome={(status, at) => advance(status, at)}
+          onSkip={() => { if (!runnerLead) return; const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
+          onRestart={() => { saveSession([], []); setActiveId(""); }}
+          onEdit={async (lead) => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(lead.id); setEditing(lead); setSearchFocus(lead.id); }}
+          onDelete={(lead) => remove(lead)} />}
       </main>
     </div>
   );
@@ -564,7 +551,13 @@ function formatCallTime(iso: string, locale: "de" | "en") {
   return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void }) {
+function pitchFor(lead: Lead, st: CallState, tr: (s: string, v?: readonly unknown[]) => string) {
+  const ai = st.aiPitch;
+  const standard = tr("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? tr("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
+  return { pitch: ai?.opener ?? standard, objections: ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: tr(o.q), a: tr(o.a) })) };
+}
+
+function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void; compact?: boolean }) {
   const { t, locale } = useI18n();
   const [obj, setObj] = useState<number | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
@@ -580,9 +573,7 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
     finally { setAiBusy(false); }
   };
   const ai = st.aiPitch;
-  const standardPitch = t("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? t("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
-  const pitch = ai?.opener ?? standardPitch;
-  const objections = ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: t(o.q), a: t(o.a) }));
+  const { pitch, objections } = pitchFor(lead, st, t);
   const [meetUrl, setMeetUrl] = useState<string | null>(null);
   const [jitsiUrl, setJitsiUrl] = useState<string | null>(null);
   const [meetingMessage, setMeetingMessage] = useState("");
@@ -598,11 +589,11 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   const wa = whatsappUrl(lead.phone, lead.region, invitation ?? walkthroughText(lead, preview, null));
   return (
     <section className="space-y-4">
-      <div>
+      {!compact && <div>
         <div className="text-xs text-muted-foreground">{t("Gesprächsleitfaden")}</div>
         <h2 className="font-display font-bold text-lg">{lead.name}</h2>
         <div className="text-sm text-muted-foreground">{displayPhone(lead.phone, lead.region) || t("Keine Nummer")}</div>
-      </div>
+      </div>}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={createAi} disabled={aiBusy}><Sparkles /> {aiBusy ? t("KI schreibt …") : ai ? t("KI-Pitch neu erstellen") : t("KI-Pitch erstellen")}</Button>
         {ai && <span className="text-xs text-muted-foreground">{t("KI-Pitch")} · {new Date(ai.generatedAt).toLocaleString(locale)}</span>}
@@ -614,7 +605,7 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
         catch { setCopyMessage(t("Kopieren nicht verfügbar. Text bitte markieren und kopieren.")); }
       }} className="text-xs inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"><Copy className="size-3" /> {t("Text kopieren")}</Button>
       {copyMessage && <p role="status" className="text-xs text-muted-foreground">{t(copyMessage)}</p>}
-      <div>
+      {!compact && <div>
         <div className="text-xs text-muted-foreground mb-2">{t("Einwände")}</div>
         <div className="flex flex-wrap gap-2">
           {objections.map((o, i) => (
@@ -622,15 +613,15 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
           ))}
         </div>
         {obj !== null && <p className="mt-2 text-sm rounded-xl border border-border p-3">{objections[obj]?.a ?? ""}</p>}
-      </div>
-      <div>
+      </div>}
+      {!compact && <div>
         <div className="text-xs text-muted-foreground mb-2">{t("Ergebnis")}</div>
         <div className="flex flex-wrap gap-2">
           {STATUSES.map((s) => (
             <Button variant="ghost" key={s.id} onClick={() => onChange({ status: s.id })} className={`text-xs rounded-lg border px-2.5 py-1 ${st.status === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}>{t(s.label)}</Button>
           ))}
         </div>
-      </div>
+      </div>}
       <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
       <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2" data-testid="walkthrough">
         <div className="text-sm font-semibold">{t("Mitklick-Vorführung")}</div>
@@ -792,5 +783,131 @@ function SmtpPanel() {
         <div className="sm:col-span-2 flex items-center gap-2"><Button type="submit" size="sm">{t("Speichern")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => { saveSmtp(getSafeLocalStorage(), null); setS(EMPTY_SMTP); setMsg("Entfernt."); }}>{t("Entfernen")}</Button>{msg && <span role="status" className="text-xs text-muted-foreground">{t(msg)}</span>}</div>
       </form>
     </details>
+  );
+}
+
+type DeckProps = {
+  lead: Lead | undefined; st: CallState; remaining: number;
+  onCall: (id: string) => void; onUpdate: (id: string, patch: Partial<CallState>) => void;
+  onOutcome: (status: CallState["status"], callbackAt?: string) => void;
+  onSkip: () => void; onRestart: () => void; onEdit: (lead: Lead) => void; onDelete: (lead: Lead) => void;
+};
+
+function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, onRestart, onEdit, onDelete }: DeckProps) {
+  const { t, locale } = useI18n();
+  const card = useRef<SwipeCardHandle>(null);
+  const [obj, setObj] = useState<number | null>(null);
+  const [more, setMore] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [draft, setDraft] = useState(st.callbackAt ?? "");
+  const [msg, setMsg] = useState("");
+  const [jitsi, setJitsi] = useState<string | null>(null);
+  const handleY = useRef<number | null>(null);
+  useEffect(() => { if (lead) setJitsi(loadLeadMeeting(getSafeLocalStorage(), lead.id)); }, [lead]);
+  if (!lead) return <section className="mx-auto max-w-md rounded-3xl border border-dashed border-border p-8 text-center space-y-3">
+    <p className="text-sm text-muted-foreground">{t("Keine Leads für diese Auswahl.")}</p>
+    <Button variant="outline" onClick={onRestart}>{t("Auswahl neu starten")}</Button>
+  </section>;
+  const { pitch, objections } = pitchFor(lead, st, t);
+  const tel = telUrl(lead.phone, lead.region);
+  const invitation = jitsi ? meetingInvitation(lead, jitsi, safeHttpUrl(st.previewUrl)) : null;
+  const wa = whatsappUrl(lead.phone, lead.region, invitation ?? undefined);
+  const calls = st.callLog ?? [];
+  const stamps: Record<SwipeDir, string> = { right: t("Interesse"), left: t("Absage"), up: t("Nicht erreicht"), down: t("Rückruf") };
+  const swipe = (dir: SwipeDir) => {
+    if (dir === "down") { setDraft(st.callbackAt ?? ""); setPicker(true); return; }
+    onOutcome(SWIPE_OUTCOME[dir], dir === "right" ? undefined : "");
+  };
+  const video = () => {
+    try {
+      const url = jitsi ?? createLeadMeeting(getSafeLocalStorage(), lead.id);
+      setJitsi(url); window.open(url, "_blank", "noopener,noreferrer");
+      setMsg(t("Raum geöffnet: bei Jitsi anmelden, Ton testen, dann per WhatsApp einladen."));
+    } catch { setMsg(t("Link konnte nicht erstellt werden. Bitte erneut versuchen.")); }
+  };
+  const openMore = () => setMore(true);
+  const round = "size-14 rounded-full shadow-md border-2 bg-background";
+  return (
+    <section aria-label={t("Power-Dialer")} className="mx-auto max-w-md space-y-3">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{t("{0} Kontakte verbleiben in dieser Auswahl", [remaining])}</span>
+        <button type="button" className="underline" onClick={onRestart}>{t("Auswahl neu starten")}</button>
+      </div>
+      <SwipeCard ref={card} stamps={stamps} onSwipe={swipe} stays={(d) => d === "down"}>
+        <article data-testid={`lead-${lead.id}`} id={`lead-${lead.id}`} className="rounded-3xl border border-border bg-card shadow-xl overflow-hidden flex flex-col min-h-[62dvh]">
+          <div className="bg-gradient-primary text-primary-foreground p-4 space-y-1">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold leading-tight min-w-0 break-words">{findCountry(lead.region)?.flag} {lead.name}</h2>
+              <span className="shrink-0 rounded-full bg-background/20 px-2 py-0.5 text-xs">{t(STATUSES.find((s) => s.id === st.status)?.label ?? "")}</span>
+            </div>
+            <p className="text-sm opacity-90 truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === lead.id) ? t(lead.category) : lead.category} · {lead.city}</p>
+            <p className="text-xs opacity-90">{lead.rating ? <><Star className="inline size-3" /> {lead.rating} ({lead.rating_count}) · </> : null}{hasNoWebsite(lead) ? t("Keine Website") : lead.website ? t("Website vorhanden") : t("Website-Status unbekannt")}{calls.length ? ` · ${t("{0}× angerufen", [calls.length])}` : ""}</p>
+          </div>
+          <div className="p-4 space-y-3 flex-1 flex flex-col">
+            <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
+              {tel ? <a href={tel} onClick={() => onCall(lead.id)} className="flex flex-col items-center gap-1 rounded-2xl bg-primary text-primary-foreground py-3"><Phone className="size-5" />{t("Anrufen")}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><Phone className="size-5" />{t("Keine Nummer")}</span>}
+              {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 rounded-2xl border border-border py-3"><MessageCircle className="size-5" />{jitsi ? t("Einladen") : "WhatsApp"}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><MessageCircle className="size-5" />WhatsApp</span>}
+              <button type="button" onClick={video} className="flex flex-col items-center gap-1 rounded-2xl border border-border py-3"><Video className="size-5" />{jitsi ? t("Videoraum") : t("Videocall")}</button>
+            </div>
+            {msg && <p role="status" className="text-xs text-muted-foreground">{msg}</p>}
+            <button type="button" onClick={openMore} className="w-full text-left text-sm leading-snug rounded-xl bg-secondary/50 p-3"><span className="line-clamp-3">{st.aiPitch ? "✨ " : ""}{pitch}</span></button>
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground mb-1.5">{t("Einwände")}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {objections.map((o, i) => <button type="button" key={`${i}-${o.q}`} onClick={() => setObj(obj === i ? null : i)} aria-pressed={obj === i} className={`text-xs rounded-full border px-3 py-1.5 ${obj === i ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{o.q}</button>)}
+              </div>
+              {obj !== null && <p className="mt-2 text-sm rounded-xl border border-primary/40 bg-primary/5 p-3">{objections[obj]?.a ?? ""}</p>}
+            </div>
+            <div className="flex-1" />
+            <button type="button" data-no-swipe aria-label={t("Profil erweitern")} onClick={openMore}
+              onPointerDown={(e) => { handleY.current = e.clientY; }}
+              onPointerUp={(e) => { if (handleY.current !== null && e.clientY - handleY.current < -20) openMore(); handleY.current = null; }}
+              className="flex flex-col items-center gap-0.5 pt-1 text-xs text-muted-foreground touch-none">
+              <span className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+              <span className="flex items-center gap-1"><ChevronUp className="size-3" /> {t("Leitfaden, KI, Notizen & Demo")}</span>
+            </button>
+          </div>
+        </article>
+      </SwipeCard>
+      <p className="text-center text-[11px] text-muted-foreground">{t("← Absage · → Interesse · ↑ Nicht erreicht · ↓ Rückruf")}</p>
+      {picker && <div className="rounded-2xl border border-sky-500/50 bg-card p-3 space-y-2" role="group" aria-label={t("Rückruf planen")}>
+        <label className="block text-xs">{t("Neuer Rückruftermin")}<input aria-label={t("Neuer Rückruftermin")} type="datetime-local" value={draft} onChange={(e) => setDraft(e.target.value)} className="block w-full border border-border rounded-lg p-2 bg-background" /></label>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onOutcome("callback", snoozeCallback(undefined, "hour", new Date()))}>{t("+1 Std")}</Button>
+          <Button size="sm" onClick={() => onOutcome("callback", snoozeCallback(undefined, "tomorrow", new Date()))}>{t("Morgen")}</Button>
+          <Button size="sm" onClick={() => { if (!draft || new Date(draft).getTime() <= Date.now()) { setMsg(t("Bitte einen zukünftigen Rückruftermin wählen.")); return; } onOutcome("callback", draft); }}>{t("Termin speichern & weiter")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicker(false)}>{t("Abbrechen")}</Button>
+        </div>
+      </div>}
+      <div className="flex items-center justify-center gap-3" aria-label={t("Gespräch abschließen")} role="group">
+        <Button variant="ghost" className={`${round} border-red-500 text-red-500`} aria-label={t("Absage & weiter")} onClick={() => card.current?.fling("left")}><X className="size-6" /></Button>
+        <Button variant="ghost" className={`${round} border-amber-500 text-amber-500`} aria-label={t("Nicht erreicht & weiter")} onClick={() => card.current?.fling("up")}><PhoneOff className="size-6" /></Button>
+        <Button variant="ghost" className="size-10 rounded-full border border-border" aria-label={t("Überspringen")} onClick={onSkip}><SkipForward className="size-4" /></Button>
+        <Button variant="ghost" className={`${round} border-sky-500 text-sky-500`} aria-label={t("Rückruf planen")} onClick={() => card.current?.fling("down")}><CalendarClock className="size-6" /></Button>
+        <Button variant="ghost" className={`${round} border-emerald-500 text-emerald-500`} aria-label={t("Interesse / Demo")} onClick={() => card.current?.fling("right")}><Heart className="size-6" /></Button>
+      </div>
+      <p className="text-center text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Es wird nicht automatisch gewählt.")}</p>
+      <Drawer open={more} onOpenChange={setMore} shouldScaleBackground={false}>
+        <DrawerContent className="max-h-[92dvh]">
+          <DrawerHeader className="text-left"><DrawerTitle>{lead.name}</DrawerTitle><DrawerDescription>{displayPhone(lead.phone, lead.region) || t("Keine Nummer")} · {lead.address}</DrawerDescription></DrawerHeader>
+          <div className="overflow-y-auto px-4 pb-8 space-y-4">
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Button asChild size="sm"><a href={mrerminBuildUrl(lead, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
+              {lead.email && <Button asChild size="sm" variant="outline"><a href={mailtoUrl(lead, locale)}><Mail className="size-4" /> {t("E-Mail")}</a></Button>}
+              {lead.google_maps_uri && <Button asChild size="sm" variant="outline"><a href={lead.google_maps_uri} target="_blank" rel="noopener noreferrer"><MapIcon className="size-4" /> Maps</a></Button>}
+              <Button size="sm" variant="outline" onClick={() => downloadVcard(lead)}><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
+              <Button size="sm" variant="outline" onClick={() => onEdit(lead)}><Pencil /> {t("Ändern")}</Button>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDelete(lead)}><Trash2 /> {t("Löschen")}</Button>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,160px)] gap-2">
+              <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [lead.name])} value={st.customerResponse ?? ""} onChange={(e) => onUpdate(lead.id, { customerResponse: e.target.value })} className="block w-full min-h-16 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
+              <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Rückruftermin")}<input aria-label={t("Rückruftermin für {0}", [lead.name])} type="datetime-local" value={st.callbackAt ?? ""} onChange={(e) => onUpdate(lead.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-xs text-foreground" /></label>
+            </div>
+            {calls.length > 0 && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}</p>}
+            <CockpitErrorBoundary><Script compact lead={lead} st={st} onChange={(p) => onUpdate(lead.id, p)} /></CockpitErrorBoundary>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </section>
   );
 }

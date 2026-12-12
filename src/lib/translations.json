@@ -348,5 +348,15 @@
   "Jitsi: kein Link zum Eintragen nötig": "Jitsi: no meeting link to enter",
   "Öffnen Sie einen Kunden in Liste oder Dialer. Unter „Mitklick-Vorführung“ tippen Sie auf „Videocall-Link erstellen“. Jeder Kunde bekommt seinen eigenen Raum.": "Open a customer in the list or dialer. Under “Click-along walkthrough”, tap “Create video call link”. Every customer gets their own room.",
   "Optional: vorhandenen Google-Meet- oder Zoom-Link nutzen": "Optional: use an existing Google Meet or Zoom link",
-  "Jitsi für {0} einrichten": "Set up Jitsi for {0}"
+  "Jitsi für {0} einrichten": "Set up Jitsi for {0}",
+  "Menü öffnen": "Open menu",
+  "Anrufen": "Call",
+  "Einladen": "Invite",
+  "Videoraum": "Video room",
+  "Videocall": "Video call",
+  "Raum geöffnet: bei Jitsi anmelden, Ton testen, dann per WhatsApp einladen.": "Room opened: sign in to Jitsi, test audio, then invite via WhatsApp.",
+  "Profil erweitern": "Expand profile",
+  "Leitfaden, KI, Notizen & Demo": "Script, AI, notes & demo",
+  "← Absage · → Interesse · ↑ Nicht erreicht · ↓ Rückruf": "← Rejected · → Interest · ↑ No answer · ↓ Callback",
+  "Keine Website": "No website"
 }
