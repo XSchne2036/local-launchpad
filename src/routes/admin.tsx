@@ -13,6 +13,7 @@ import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { hasCallLink, hasNoWebsite, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
 import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooze, type Urgency } from "@/lib/call-queue";
+import { dialerQueue, nextDialerLead } from "@/lib/dialer";
 import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
@@ -24,9 +25,10 @@ import { loadSmtp, saveSmtp, defaultPort, EMPTY_SMTP, type SmtpSettings } from "
 import { mrerminBuildUrl, mailtoUrl, mailDraft, vcardText, type Lead } from "@/lib/builders";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { filter?: string; country?: string; q?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { filter?: string; country?: string; q?: string; view?: string } => ({
     ...(typeof search["filter"] === "string" ? { filter: search["filter"] } : {}),
     ...(typeof search["country"] === "string" ? { country: search["country"] } : {}),
+    ...(typeof search["view"] === "string" ? { view: search["view"] } : {}),
     ...(typeof search["q"] === "string" ? { q: search["q"] } : {}),
   }),
   component: CallCenter,
@@ -73,6 +75,14 @@ function CallCenter() {
   const [online, setOnline] = useState(true);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const view = search.view === "dialer" || search.view === "pipeline" ? search.view : "list";
+  const setView = (value: string) => void navigate({ search: (prev) => ({ ...prev, view: value === "list" ? undefined : value }), replace: true });
+  const [completed, setCompleted] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [meetingVersion, setMeetingVersion] = useState(0);
+  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [callbackDraft, setCallbackDraft] = useState("");
+  const [runnerMessage, setRunnerMessage] = useState("");
   const country = search.country ?? "all";
   const q = search.q ?? "";
   const statusFilter: LeadFilter = ["all", "callbacks", "phone", "no_website", ...STATUSES.map((s) => s.id)].includes(search.filter ?? "") ? search.filter as LeadFilter : "all";
@@ -102,6 +112,11 @@ function CallCenter() {
     setStorageWarning(!storage.isPersistent());
     workspaceRef.current = loaded;
     setWorkspace(loaded);
+    try {
+      const session = JSON.parse(storage.getItem("ll-dialer-session-v1") ?? "{}") as { completed?: unknown; skipped?: unknown };
+      if (Array.isArray(session.completed)) setCompleted(session.completed.filter((id): id is string => typeof id === "string"));
+      if (Array.isArray(session.skipped)) setSkipped(session.skipped.filter((id): id is string => typeof id === "string"));
+    } catch { /* old or malformed session */ }
     const lastActive = storage.getItem("ll-active-lead-v1");
     if (lastActive && loaded.leads.some((l) => l.id === lastActive)) { setActiveId(lastActive); setSearchFocus(lastActive); }
     const lastSearch = storage.getItem("ll-search-input-v1");
@@ -244,6 +259,31 @@ function CallCenter() {
   }), [leads, state, country, statusFilter, q]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now, statusFilter]);
+  const runnerQueue = dialerQueue(filtered, state, now, skipped);
+  const runnerLead = dialerQueue(leads, state, now).find((l) => l.id === activeId && !completed.includes(l.id)) ?? runnerQueue.find((l) => !completed.includes(l.id));
+  useEffect(() => {
+    if (view === "dialer" && runnerLead && runnerLead.id !== activeId) { setActiveId(runnerLead.id); setSearchFocus(runnerLead.id); }
+  }, [view, runnerLead, activeId]);
+  const saveSession = (done: string[], parked: string[]) => {
+    setCompleted(done); setSkipped(parked);
+    const storage = getSafeLocalStorage();
+    storage.setItem("ll-dialer-session-v1", JSON.stringify({ completed: done, skipped: parked }));
+    if (!storage.isPersistent()) setStorageWarning(true);
+  };
+  const advance = (result?: CallState["status"], callbackAt?: string) => {
+    if (!runnerLead) return;
+    if (result) update(runnerLead.id, { status: result, ...(callbackAt !== undefined ? { callbackAt } : {}) });
+    const done = [...completed, runnerLead.id];
+    saveSession(done, skipped);
+    const next = nextDialerLead(dialerQueue(filtered, workspaceRef.current.calls, new Date(), skipped), runnerLead.id, done);
+    setActiveId(next ?? "");
+    setCallbackOpen(false); setRunnerMessage("");
+    if (next) setSearchFocus(next);
+  };
+  const startPhase = (filter: LeadFilter) => {
+    saveSession([], []); setActiveId(""); setCallbackOpen(false);
+    void navigate({ search: (prev) => ({ ...prev, filter: filter === "all" ? undefined : filter, view: "dialer" }), replace: true });
+  };
   const snooze = (id: string, option: Snooze | "done") => update(id, { callbackAt: option === "done" ? "" : snoozeCallback(state[id]?.callbackAt, option, new Date()) });
   useEffect(() => {
     if (!searchFocus || !visible.some((lead) => lead.id === searchFocus)) return;
@@ -272,9 +312,14 @@ function CallCenter() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+      <main className={`max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4 ${view === "dialer" ? "pb-64" : ""}`}>
+        <nav aria-label={t("Arbeitsansicht")} className="grid grid-cols-3 gap-2 max-w-4xl">
+          {([["dialer", "Power-Dialer"], ["pipeline", "Pipeline / CRM"], ["list", "Liste & Suche"]] as const).map(([id, label]) => <Button key={id} variant={view === id ? "default" : "outline"} className="h-auto min-h-12 whitespace-normal" aria-pressed={view === id} onClick={() => setView(id)}>{t(label)}</Button>)}
+        </nav>
         {storageWarning && <p role="alert" className="text-sm text-destructive">{t("Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.")}</p>}
-        <div className="flex flex-wrap gap-2 items-center">
+        <details className="rounded-xl border border-border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">{t("Einstellungen & Datensicherung")}</summary>
+        <div className="mt-3 flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
           <Button variant="outline" onClick={() => downloadCsv(leadsCsv(leads, state, (s) => t(s)))}><Download /> {t("Excel-Export")}</Button>
@@ -291,9 +336,15 @@ function CallCenter() {
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
         <CampaignPanel />
-        <MeetPanel />
         <SmtpPanel />
-        <section className="border-y border-border py-4 space-y-3">
+        </details>
+        <MeetPanel lead={runnerLead} onSetup={async (lead) => {
+          createLeadMeeting(getSafeLocalStorage(), lead.id);
+          saveSession([], []); setActiveId(lead.id); setMeetingVersion((v) => v + 1);
+          await navigate({ search: (prev) => ({ ...prev, view: "dialer" }), replace: true });
+          setSearchFocus(lead.id);
+        }} />
+        {view === "list" && <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
             <input aria-label={t("Suchbegriff")} value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder={t("z. B. Friseur in Berlin Mitte")} className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
@@ -313,9 +364,9 @@ function CallCenter() {
               <Button size="icon" variant="ghost" disabled={busy} title={t("Suchauftrag entfernen")} aria-label={t("Suchauftrag entfernen")} onClick={() => persist({ ...workspaceRef.current, searches: workspaceRef.current.searches.filter((_, index) => index !== i) })}><X /></Button>
             </li>)}
           </ul>}
-        </section>
+        </section>}
 
-        <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-6 gap-2">
+        {view !== "dialer" && <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-6 gap-2">
           <div data-testid="calls-today" className="flex flex-col items-start rounded-xl border border-primary/40 bg-primary/5 px-3 py-2">
             <div className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="size-3" /> {t("Anrufe heute")}</div>
             <div className="text-xl font-bold">{callsOnDay(state, new Date())}</div>
@@ -327,7 +378,7 @@ function CallCenter() {
               <div className="text-xl font-bold">{c.n}</div>
             </Button>
           ))}
-        </div>
+        </div>}
 
         <div className="flex flex-wrap gap-3 items-center">
           <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
@@ -340,15 +391,37 @@ function CallCenter() {
           </select>
         </div>
 
-        <div className="max-w-4xl">
+        {view === "pipeline" && <section aria-label={t("Pipeline / CRM")} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {STATUSES.map((phase) => {
+            const phaseLeads = filtered.filter((l) => (state[l.id]?.status ?? "new") === phase.id);
+            return <article key={phase.id} className="rounded-xl border border-border bg-card/40 p-4 space-y-3">
+              <h2 className="font-semibold">{t(phase.label)} <span className="text-primary">{phaseLeads.length}</span></h2>
+              <Button variant="outline" disabled={!phaseLeads.length || phase.id === "won" || phase.id === "rejected"} onClick={() => startPhase(phase.id)}>{t("Phase im Dialer starten")}</Button>
+              <ul className="space-y-2">{sortByCallback(phaseLeads, (l) => state[l.id]?.callbackAt).map((l) => <li key={l.id}>
+                <button className="w-full text-left rounded-lg border border-border p-3 text-sm" onClick={async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(l.id); setSearchFocus(l.id); }}>
+                  <span className="block font-medium">{l.name}</span>
+                  <span className="block text-xs text-muted-foreground">{l.city}{state[l.id]?.callbackAt ? ` · ${formatCallTime(state[l.id]?.callbackAt ?? "", locale)}` : ""}</span>
+                </button>
+              </li>)}</ul>
+            </article>;
+          })}
+        </section>}
+        {view === "dialer" && <section className="max-w-4xl rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-2">
+          <h2 className="font-semibold">{t("Ein Kontakt. Ein Ergebnis. Weiter.")}</h2>
+          <p className="text-sm text-muted-foreground">{t("1. WhatsApp öffnen oder Videocall erstellen. 2. Mit dem Leitfaden sprechen. 3. Ergebnis unten speichern.")}</p>
+          <p className="text-xs">{t("{0} Kontakte verbleiben in dieser Auswahl", [runnerQueue.filter((l) => !completed.includes(l.id)).length])}</p>
+          <p className="text-xs text-muted-foreground">{t("WhatsApp öffnet den Chat; den Anruf starten Sie dort selbst. Normale Telefonanrufe können kosten.")}</p>
+          <Button variant="outline" size="sm" onClick={() => { saveSession([], []); setActiveId(""); setCallbackOpen(false); }}>{t("Auswahl neu starten")}</Button>
+        </section>}
+        {view !== "pipeline" && <div className="max-w-4xl">
           {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
             <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
-            <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: {}, replace: true }); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
+            <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: (prev) => ({ view: prev.view }), replace: true }); saveSession([], []); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
             <SnoozeButtons onSnooze={(o) => snooze(nextDue.l.id, o)} />
           </div>}
           <ul className="space-y-2">
-            {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
-            {visible.map((l) => {
+            {(view === "dialer" ? !runnerLead : visible.length === 0) && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
+            {(view === "dialer" ? runnerLead ? [runnerLead] : [] : visible).map((l) => {
               const st = state[l.id]?.status ?? "new";
               const wa = whatsappUrl(l.phone, l.region);
               const tel = telUrl(l.phone, l.region);
@@ -399,11 +472,11 @@ function CallCenter() {
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
                     <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
                   </div>
-                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+                  {(view === "dialer" || active?.id === l.id) && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
                     {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
                       <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
                     </div>}
-                    <CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
+                    <CockpitErrorBoundary key={`${l.id}-${meetingVersion}`}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
                   </div>}
                   </CockpitErrorBoundary>
                 </li>
@@ -411,7 +484,31 @@ function CallCenter() {
             })}
           </ul>
 
-        </div>
+        </div>}
+        {view === "dialer" && runnerLead && <section aria-label={t("Gespräch abschließen")} className="fixed bottom-0 inset-x-0 z-20 border-t border-border bg-background p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-lg">
+          <div className="max-w-4xl mx-auto space-y-2">
+            <p className="text-xs font-semibold truncate">{runnerLead.name} · {t("Ergebnis speichern")}</p>
+            {callbackOpen && <div className="space-y-2">
+              <label className="block text-xs">{t("Neuer Rückruftermin")}<input aria-label={t("Neuer Rückruftermin")} type="datetime-local" value={callbackDraft} onChange={(e) => setCallbackDraft(e.target.value)} className="block w-full border border-border rounded-lg p-2 bg-background" /></label>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => advance("callback", snoozeCallback(undefined, "hour", new Date()))}>{t("+1 Std")}</Button>
+                <Button size="sm" onClick={() => advance("callback", snoozeCallback(undefined, "tomorrow", new Date()))}>{t("Morgen")}</Button>
+                <Button size="sm" onClick={() => { if (!callbackDraft || new Date(callbackDraft).getTime() <= Date.now()) { setRunnerMessage("Bitte einen zukünftigen Rückruftermin wählen."); return; } advance("callback", callbackDraft); }}>{t("Termin speichern & weiter")}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setCallbackOpen(false)}>{t("Abbrechen")}</Button>
+              </div>
+            </div>}
+            {runnerMessage && <p role="status" className="text-xs">{t(runnerMessage)}</p>}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <Button variant="outline" onClick={() => advance("no_answer", "")}>{t("Nicht erreicht & weiter")}</Button>
+              <Button variant="outline" onClick={() => { setCallbackDraft(state[runnerLead.id]?.callbackAt ?? ""); setCallbackOpen(!callbackOpen); }}>{t("Rückruf planen")}</Button>
+              <Button variant="outline" onClick={() => { update(runnerLead.id, { status: "interested" }); setRunnerMessage("Interesse gespeichert. Demo senden, dann auf Weiter tippen."); document.querySelector('[data-testid="walkthrough"]')?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{t("Interesse / Demo")}</Button>
+              <Button variant="outline" onClick={() => advance("rejected", "")}>{t("Absage & weiter")}</Button>
+              <Button variant="outline" onClick={() => { const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); setCallbackOpen(false); setRunnerMessage("Kontakt ans Ende gestellt."); }}>{t("Überspringen")}</Button>
+              <Button onClick={() => advance()}>{t("Weiter")}</Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Es wird nicht automatisch gewählt.")}</p>
+          </div>
+        </section>}
       </main>
     </div>
   );
@@ -540,10 +637,16 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
         <p className="text-xs text-muted-foreground">{t("Link senden und sagen: „Ich habe Ihnen gerade den Link geschickt – tippen Sie einfach mal drauf.“ Der Kunde scrollt selbst, Sie führen ihn mit der Stimme.")}</p>
         <label className="block text-xs text-muted-foreground space-y-1">{t("Link zum Entwurf (von MrErmin)")}
           <input type="text" inputMode="url" value={st.previewUrl ?? ""} onChange={(e) => onChange({ previewUrl: e.target.value })} placeholder="https://…" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+        <p className="text-xs text-muted-foreground">{t("Erst „Build with MrErmin“ öffnen. Den Link der fertigen Vorschau hier einfügen. Der Kunde öffnet ihn selbst, während Sie erklären.")}</p>
         {st.previewUrl && !preview && <p role="alert" className="text-xs text-destructive">{t("Bitte einen gültigen Link eintragen.")}</p>}
         <div className="space-y-2" data-testid="jitsi-meeting">
           <div className="text-sm font-semibold">{t("Kostenloser Videocall (Jitsi)")}</div>
           <p className="text-xs text-muted-foreground">{t("Jitsi ist kostenlos; Internetdaten können kosten. Keine normalen Telefonanrufe.")}</p>
+          <ol className="space-y-2 text-sm list-decimal pl-5">
+            <li>{t("Link erstellen: kein Konto oder Link muss hier eingetragen werden.")}</li>
+            <li>{t("Raum öffnen: bei Jitsi als Gastgeber anmelden und Mikrofon erlauben.")}</li>
+            <li>{t("Kunden einladen: WhatsApp-Nachricht senden. Der Kunde braucht kein Konto.")}</li>
+          </ol>
           {!jitsiUrl && <Button type="button" variant="outline" className="w-full" onClick={() => {
             try {
               const storage = getSafeLocalStorage();
@@ -553,6 +656,8 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
           }}><Video className="size-4" /> {t("Videocall-Link erstellen")}</Button>}
           {jitsiUrl && <>
             <input aria-label={t("Videocall-Link")} readOnly value={jitsiUrl} className="w-full min-w-0 rounded-md border border-border bg-background p-2 text-xs" onFocus={(e) => e.target.select()} />
+            <a href={jitsiUrl} target="_blank" rel="noopener noreferrer" className="flex justify-center items-center gap-2 rounded-lg bg-primary text-primary-foreground py-3 font-semibold"><Video className="size-4" />{t("Raum öffnen & anmelden")}</a>
+            <p className="text-xs text-muted-foreground">{t("LocalLift kann nicht erkennen, ob Sie bei Jitsi angemeldet sind. Erst im Raum Ton testen, dann die Einladung senden.")}</p>
             <Button type="button" size="sm" variant="outline" className="w-full" onClick={async () => {
               try { await navigator.clipboard.writeText(jitsiUrl); setMeetingMessage("Kopiert."); }
               catch { setMeetingMessage("Kopieren nicht verfügbar. Text bitte markieren und kopieren."); }
@@ -573,21 +678,35 @@ function Script({ lead, st, onChange }: { lead: Lead; st: CallState; onChange: (
   );
 }
 
-function MeetPanel() {
+function MeetPanel({ lead, onSetup }: { lead: Lead | undefined; onSetup: (lead: Lead) => Promise<void> }) {
   const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { setUrl(loadMeetUrl(getSafeLocalStorage())); }, []);
   if (url === null) return null;
   return (
-    <details className="border-b border-border pb-4">
-      <summary className="text-sm font-semibold flex items-center gap-2 cursor-pointer"><Video className="size-4 text-primary" /> {t("Mein Meeting-Link (Google Meet / Zoom)")}</summary>
+    <section aria-label={t("Videocalls einrichten")} className="rounded-xl border border-border p-3">
+      <h2 className="text-sm font-semibold flex items-center gap-2"><Video className="size-4 text-primary" /> {t("Videocalls einrichten")}</h2>
+      <Button className="mt-3 w-full sm:w-auto h-auto min-h-12 whitespace-normal" disabled={!lead} onClick={async () => { if (!lead) return; try { await onSetup(lead); setMsg("Link auf diesem Gerät gespeichert."); } catch { setMsg("Link konnte nicht erstellt werden. Bitte erneut versuchen."); } }}>{t("Jitsi für {0} einrichten", [lead?.name ?? "—"])}</Button>
+      {msg && <p role="status" className="mt-2 text-xs">{t(msg)}</p>}
+      <details className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
+        <summary className="cursor-pointer font-semibold text-sm">{t("Jitsi: kein Link zum Eintragen nötig")}</summary>
+        <p className="text-sm">{t("Öffnen Sie einen Kunden in Liste oder Dialer. Unter „Mitklick-Vorführung“ tippen Sie auf „Videocall-Link erstellen“. Jeder Kunde bekommt seinen eigenen Raum.")}</p>
+        <ol className="list-decimal pl-5 text-sm space-y-2">
+          <li>{t("Link erstellen: kein Konto oder Link muss hier eingetragen werden.")}</li>
+          <li>{t("Raum öffnen: bei Jitsi als Gastgeber anmelden und Mikrofon erlauben.")}</li>
+          <li>{t("Kunden einladen: WhatsApp-Nachricht senden. Der Kunde braucht kein Konto.")}</li>
+        </ol>
+        <p className="text-xs text-muted-foreground">{t("Jitsi ist kostenlos; Internetdaten können kosten. Keine normalen Telefonanrufe.")}</p>
+      </details>
+      <details className="mt-3"><summary className="cursor-pointer text-sm">{t("Optional: vorhandenen Google-Meet- oder Zoom-Link nutzen")}</summary>
       <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (url.trim() && !safeHttpUrl(url)) { setMsg("Bitte einen gültigen Link eintragen."); return; } saveMeetUrl(getSafeLocalStorage(), url); setMsg("Gespeichert."); }}>
         <input type="text" inputMode="url" aria-label={t("Mein Meeting-Link (Google Meet / Zoom)")} value={url} onChange={(e) => { setUrl(e.target.value); setMsg(""); }} placeholder="https://meet.google.com/abc-defg-hij" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" />
         <p className="text-xs text-muted-foreground">{t("Optional. Wird in jede WhatsApp-Vorschau mitgeschickt. Nur auf diesem Gerät gespeichert.")}</p>
         <div className="flex items-center gap-2"><Button type="submit" size="sm">{t("Speichern")}</Button>{msg && <span role="status" className="text-xs text-muted-foreground">{t(msg)}</span>}</div>
       </form>
-    </details>
+      </details>
+    </section>
   );
 }
 
