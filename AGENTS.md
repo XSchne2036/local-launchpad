@@ -26,4 +26,4 @@
 - Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
-- Dialer: dialer.ts; URL view; local progress. Swipes: swipe.ts. Call buttons: phoneKind (libphonenumber) picks WhatsApp app link vs tel:. Why: cheapest method first, worldwide.
+- Dialer: dialer.ts; URL view; local progress. Swipes: swipe.ts. Calls: phoneKind picks WhatsApp vs tel:.
