@@ -26,4 +26,4 @@
 - Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
-- Dialer: dialer.ts; URL view; local progress; auto-dial delay in autodial.ts (browser storage, off by default). Swipes: swipe.ts. Calls: phoneKind picks WhatsApp vs tel:.
+- Dialer: dialer.ts; URL view; local progress; autodial.ts (off by default). Swipes: swipe.ts. Calls: phoneKind picks WhatsApp vs tel:.
