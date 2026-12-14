@@ -361,5 +361,13 @@
   "Keine Website": "No website",
   "WhatsApp (0 €)": "WhatsApp (free)",
   "Festnetz – kein WhatsApp": "Landline – no WhatsApp",
-  "Telefon (kostet)": "Phone (paid)"
+  "Telefon (kostet)": "Phone (paid)",
+  "Ruft an in {0}s …": "Calling in {0}s …",
+  "Sofort anrufen": "Call now",
+  "Automatisch anrufen nach dem Wischen": "Auto-call after swipe",
+  "Aus": "Off",
+  "Sofort (0 Sekunden)": "Immediately (0 seconds)",
+  "Nach {0} Sekunden": "After {0} seconds",
+  "Wählt immer den günstigsten Weg: WhatsApp bei Handynummern, sonst normaler Anruf.": "Always uses the cheapest way: WhatsApp for mobile numbers, otherwise a normal call.",
+  "Ergebnisse zählen keinen zusätzlichen Anruf. Automatisches Wählen nach dem Wischen stellen Sie im Menü ein.": "Outcomes don't count as an extra call. Set auto-dial after swipe in the menu."
 }

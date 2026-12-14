@@ -15,6 +15,7 @@ import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
+import { loadAutodial, saveAutodial } from "@/lib/autodial";
 import { hasCallLink, hasNoWebsite, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
 import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooze, type Urgency } from "@/lib/call-queue";
 import { dialerQueue, nextDialerLead } from "@/lib/dialer";
@@ -275,8 +276,10 @@ function CallCenter() {
     storage.setItem("ll-dialer-session-v1", JSON.stringify({ completed: done, skipped: parked }));
     if (!storage.isPersistent()) setStorageWarning(true);
   };
+  const [armed, setArmed] = useState(false);
   const advance = (result?: CallState["status"], callbackAt?: string) => {
     if (!runnerLead) return;
+    setArmed(true);
     if (result) update(runnerLead.id, { status: result, ...(callbackAt !== undefined ? { callbackAt } : {}) });
     const done = [...completed, runnerLead.id];
     saveSession(done, skipped);
@@ -343,6 +346,7 @@ function CallCenter() {
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
         <CampaignPanel />
+        <AutodialPanel />
         <SmtpPanel />
         <MeetPanel lead={runnerLead} onSetup={async (lead) => {
           setMenuOpen(false);
@@ -488,11 +492,12 @@ function CallCenter() {
 
         </div>}
         {view === "dialer" && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
+          armed={armed} onDisarm={() => setArmed(false)}
           remaining={runnerQueue.filter((l) => !completed.includes(l.id)).length}
           onCall={(id) => persist(recordCall(workspaceRef.current, id, new Date()))}
           onUpdate={(id, patch) => update(id, patch)}
           onOutcome={(status, at) => advance(status, at)}
-          onSkip={() => { if (!runnerLead) return; const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
+          onSkip={() => { if (!runnerLead) return; setArmed(true); const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
           onRestart={() => { saveSession([], []); setActiveId(""); }}
           onEdit={async (lead) => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(lead.id); setEditing(lead); setSearchFocus(lead.id); }}
           onDelete={(lead) => remove(lead)} />}
@@ -701,6 +706,19 @@ function MeetPanel({ lead, onSetup }: { lead: Lead | undefined; onSetup: (lead: 
   );
 }
 
+function AutodialPanel() {
+  const { t } = useI18n();
+  const [v, setV] = useState<string>("off");
+  useEffect(() => { const d = loadAutodial(getSafeLocalStorage()); setV(d === null ? "off" : String(d)); }, []);
+  return <label className="block border-y border-border py-4 text-sm font-semibold">{t("Automatisch anrufen nach dem Wischen")}
+    <select aria-label={t("Automatisch anrufen nach dem Wischen")} value={v} onChange={(e) => { setV(e.target.value); saveAutodial(getSafeLocalStorage(), e.target.value === "off" ? null : Number(e.target.value)); }} className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 font-normal">
+      <option value="off">{t("Aus")}</option>
+      {Array.from({ length: 10 }, (_, i) => <option key={i} value={String(i)}>{i === 0 ? t("Sofort (0 Sekunden)") : t("Nach {0} Sekunden", [i])}</option>)}
+    </select>
+    <span className="mt-1 block text-xs font-normal text-muted-foreground">{t("Wählt immer den günstigsten Weg: WhatsApp bei Handynummern, sonst normaler Anruf.")}</span>
+  </label>;
+}
+
 function CampaignPanel() {
   const { t } = useI18n();
   const [c, setC] = useState<Campaign | null>(null);
@@ -787,13 +805,14 @@ function SmtpPanel() {
 }
 
 type DeckProps = {
+  armed: boolean; onDisarm: () => void;
   lead: Lead | undefined; st: CallState; remaining: number;
   onCall: (id: string) => void; onUpdate: (id: string, patch: Partial<CallState>) => void;
   onOutcome: (status: CallState["status"], callbackAt?: string) => void;
   onSkip: () => void; onRestart: () => void; onEdit: (lead: Lead) => void; onDelete: (lead: Lead) => void;
 };
 
-function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, onRestart, onEdit, onDelete }: DeckProps) {
+function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, onRestart, onEdit, onDelete }: DeckProps) {
   const { t, locale } = useI18n();
   const card = useRef<SwipeCardHandle>(null);
   const [obj, setObj] = useState<number | null>(null);
@@ -803,6 +822,20 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
   const [msg, setMsg] = useState("");
   const [jitsi, setJitsi] = useState<string | null>(null);
   const handleY = useRef<number | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  useEffect(() => {
+    if (!armed) return;
+    onDisarm();
+    const delay = loadAutodial(getSafeLocalStorage());
+    if (delay !== null && lead?.phone) setCountdown(delay);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) { dialNowRef.current(); return; }
+    const id = setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [countdown]);
+  const dialNowRef = useRef(() => {});
   useEffect(() => { if (lead) setJitsi(loadLeadMeeting(getSafeLocalStorage(), lead.id)); }, [lead]);
   if (!lead) return <section className="mx-auto max-w-md rounded-3xl border border-dashed border-border p-8 text-center space-y-3">
     <p className="text-sm text-muted-foreground">{t("Keine Leads für diese Auswahl.")}</p>
@@ -814,6 +847,9 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
   const waApp = whatsappAppUrl(lead.phone, lead.region, invitation ?? undefined);
   const canWa = !!waApp && phoneKind(lead.phone, lead.region) !== "landline";
   const calls = st.callLog ?? [];
+  const dialHref = canWa ? waApp : tel;
+  const dialNow = () => { setCountdown(null); if (!dialHref) return; onCall(lead.id); window.location.href = dialHref; };
+  dialNowRef.current = dialNow;
   const stamps: Record<SwipeDir, string> = { right: t("Interesse"), left: t("Absage"), up: t("Nicht erreicht"), down: t("Rückruf") };
   const swipe = (dir: SwipeDir) => {
     if (dir === "down") { setDraft(st.callbackAt ?? ""); setPicker(true); return; }
@@ -834,6 +870,11 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
         <span>{t("{0} Kontakte verbleiben in dieser Auswahl", [remaining])}</span>
         <button type="button" className="underline" onClick={onRestart}>{t("Auswahl neu starten")}</button>
       </div>
+      {countdown !== null && dialHref && <div role="status" data-testid="autodial" className="flex items-center gap-2 rounded-2xl border border-green-600/50 bg-green-600/10 p-2 text-sm">
+        <span className="flex-1 min-w-0">{t("Ruft an in {0}s …", [countdown])} ({canWa ? "WhatsApp" : t("Telefon")})</span>
+        <Button size="sm" onClick={dialNow}>{t("Sofort anrufen")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setCountdown(null)}>{t("Abbrechen")}</Button>
+      </div>}
       <SwipeCard ref={card} stamps={stamps} onSwipe={swipe} stays={(d) => d === "down"}>
         <article data-testid={`lead-${lead.id}`} id={`lead-${lead.id}`} className="rounded-3xl border border-border bg-card shadow-xl overflow-hidden flex flex-col min-h-[62dvh]">
           <div className="bg-gradient-primary text-primary-foreground p-4 space-y-1">
@@ -887,7 +928,7 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
         <Button variant="ghost" className={`${round} border-sky-500 text-sky-500`} aria-label={t("Rückruf planen")} onClick={() => card.current?.fling("down")}><CalendarClock className="size-6" /></Button>
         <Button variant="ghost" className={`${round} border-emerald-500 text-emerald-500`} aria-label={t("Interesse / Demo")} onClick={() => card.current?.fling("right")}><Heart className="size-6" /></Button>
       </div>
-      <p className="text-center text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Es wird nicht automatisch gewählt.")}</p>
+      <p className="text-center text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Automatisches Wählen nach dem Wischen stellen Sie im Menü ein.")}</p>
       <Drawer open={more} onOpenChange={setMore} shouldScaleBackground={false}>
         <DrawerContent className="max-h-[92dvh]">
           <DrawerHeader className="text-left"><DrawerTitle>{lead.name}</DrawerTitle><DrawerDescription>{displayPhone(lead.phone, lead.region) || t("Keine Nummer")} · {lead.address}</DrawerDescription></DrawerHeader>
