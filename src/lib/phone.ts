@@ -1,4 +1,5 @@
 // Telefonnummern je Suchland: führende 0 -> Ländercode, wa.me nur Ziffern.
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 // Gemeinsame Tabelle fuer Cockpit, Suchdienst und importierte Alt-Daten.
 export type Country = { code: string; dial: string; name: string; trunk: string; flag: string };
 
@@ -78,3 +79,22 @@ export const telUrl = (phone: string | null | undefined, region: string | null |
   const e164 = normalizePhone(phone, region);
   return e164 ? `tel:${e164}` : null;
 };
+
+export type PhoneKind = "mobile" | "landline" | "unknown";
+
+/** Weltweite Mobil/Festnetz-Erkennung über den offiziellen Rufnummernplan (libphonenumber). */
+export function phoneKind(phone: string | null | undefined, region: string | null | undefined): PhoneKind {
+  const e164 = normalizePhone(phone, region);
+  if (!e164) return "unknown";
+  const type = parsePhoneNumberFromString(e164)?.getType();
+  if (type === "MOBILE" || type === "FIXED_LINE_OR_MOBILE") return "mobile";
+  if (type === "FIXED_LINE" || type === "TOLL_FREE" || type === "SHARED_COST" || type === "PREMIUM_RATE" || type === "UAN" || type === "VOIP") return "landline";
+  return "unknown";
+}
+
+/** Direkter App-Sprung ohne Browser-Zwischenseite. */
+export function whatsappAppUrl(phone: string | null | undefined, region: string | null | undefined, text?: string): string | null {
+  const e164 = normalizePhone(phone, region);
+  if (!e164) return null;
+  return `whatsapp://send?phone=${e164.slice(1)}` + (text ? `&text=${encodeURIComponent(text)}` : "");
+}

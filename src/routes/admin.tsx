@@ -20,7 +20,7 @@ import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooz
 import { dialerQueue, nextDialerLead } from "@/lib/dialer";
 import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
-import { COUNTRIES, displayPhone, telUrl, whatsappUrl, findCountry } from "@/lib/phone";
+import { COUNTRIES, displayPhone, telUrl, whatsappUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
 import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText, loadLeadMeeting, createLeadMeeting, meetingInvitation } from "@/lib/walkthrough";
 import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
@@ -811,7 +811,8 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
   const { pitch, objections } = pitchFor(lead, st, t);
   const tel = telUrl(lead.phone, lead.region);
   const invitation = jitsi ? meetingInvitation(lead, jitsi, safeHttpUrl(st.previewUrl)) : null;
-  const wa = whatsappUrl(lead.phone, lead.region, invitation ?? undefined);
+  const waApp = whatsappAppUrl(lead.phone, lead.region, invitation ?? undefined);
+  const canWa = !!waApp && phoneKind(lead.phone, lead.region) !== "landline";
   const calls = st.callLog ?? [];
   const stamps: Record<SwipeDir, string> = { right: t("Interesse"), left: t("Absage"), up: t("Nicht erreicht"), down: t("Rückruf") };
   const swipe = (dir: SwipeDir) => {
@@ -845,8 +846,8 @@ function DialerDeck({ lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, 
           </div>
           <div className="p-4 space-y-3 flex-1 flex flex-col">
             <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
-              {tel ? <a href={tel} onClick={() => onCall(lead.id)} className="flex flex-col items-center gap-1 rounded-2xl bg-primary text-primary-foreground py-3"><Phone className="size-5" />{t("Anrufen")}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><Phone className="size-5" />{t("Keine Nummer")}</span>}
-              {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 rounded-2xl border border-border py-3"><MessageCircle className="size-5" />{jitsi ? t("Einladen") : "WhatsApp"}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><MessageCircle className="size-5" />WhatsApp</span>}
+              {canWa ? <a href={waApp ?? undefined} onClick={() => onCall(lead.id)} data-testid="call-whatsapp" className="flex flex-col items-center gap-1 rounded-2xl bg-green-600 text-white py-3"><MessageCircle className="size-5" />{jitsi ? t("Einladen") : t("WhatsApp (0 €)")}</a> : <span data-testid="call-whatsapp" aria-disabled="true" className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border bg-muted py-3 text-muted-foreground"><MessageCircle className="size-5" />{tel ? t("Festnetz – kein WhatsApp") : "WhatsApp"}</span>}
+              {tel ? <a href={tel} onClick={() => onCall(lead.id)} className={`flex flex-col items-center gap-1 rounded-2xl py-3 ${canWa ? "border border-border text-muted-foreground" : "bg-primary text-primary-foreground"}`}><Phone className="size-5" />{canWa ? t("Telefon (kostet)") : t("Anrufen")}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><Phone className="size-5" />{t("Keine Nummer")}</span>}
               <button type="button" onClick={video} className="flex flex-col items-center gap-1 rounded-2xl border border-border py-3"><Video className="size-5" />{jitsi ? t("Videoraum") : t("Videocall")}</button>
             </div>
             {msg && <p role="status" className="text-xs text-muted-foreground">{msg}</p>}

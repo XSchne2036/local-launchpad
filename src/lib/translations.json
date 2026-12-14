@@ -358,5 +358,8 @@
   "Profil erweitern": "Expand profile",
   "Leitfaden, KI, Notizen & Demo": "Script, AI, notes & demo",
   "← Absage · → Interesse · ↑ Nicht erreicht · ↓ Rückruf": "← Rejected · → Interest · ↑ No answer · ↓ Callback",
-  "Keine Website": "No website"
+  "Keine Website": "No website",
+  "WhatsApp (0 €)": "WhatsApp (free)",
+  "Festnetz – kein WhatsApp": "Landline – no WhatsApp",
+  "Telefon (kostet)": "Phone (paid)"
 }

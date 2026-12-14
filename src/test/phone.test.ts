@@ -24,3 +24,23 @@ describe("Telefonnummern je Suchland", () => {
     expect(displayPhone("0171 1234567", "DE")).toBe("+49 171 1234567");
   });
 });
+
+import { phoneKind as kind, whatsappAppUrl } from "@/lib/phone";
+describe("phoneKind", () => {
+  it("erkennt Mobilnummern weltweit", () => {
+    expect(kind("0971234567", "ZM")).toBe("mobile");
+    expect(kind("0241234567", "GH")).toBe("mobile");
+    expect(kind("0412345678", "AU")).toBe("mobile");
+    expect(kind("081234567890", "ID")).toBe("mobile");
+    expect(kind("01711234567", "DE")).toBe("mobile");
+  });
+  it("erkennt Festnetz", () => {
+    expect(kind("0211234567", "ZM")).toBe("landline");
+    expect(kind("0302123456", "GH")).toBe("landline");
+    expect(kind("0292345678", "AU")).toBe("landline");
+    expect(kind("08912345678", "DE")).toBe("landline");
+  });
+  it("baut den direkten App-Link", () => {
+    expect(whatsappAppUrl("0971234567", "ZM")).toBe("whatsapp://send?phone=260971234567");
+  });
+});
