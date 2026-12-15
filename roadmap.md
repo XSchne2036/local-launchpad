@@ -21,3 +21,6 @@
 - [ ] Rechtsseiten freigeben — wartet auf rechtliche/Anbieterprüfung und gegebenenfalls weitere Pflichtangaben.
 - [x] Geschäftsanschrift in Albbruck eintragen.
 - [x] info@mrermin.de als Kontakt für allgemeine und Datenschutzanfragen eintragen.
+
+- [x] Entwurfskennzeichnung entfernen und Rechtstexte konkretisieren; Deutsch/Englisch im Browser prüfen.
+- [ ] USt-ID im Impressum ergänzen, falls zugeteilt — wartet auf bestätigte öffentliche USt-ID des Betreibers; persönliche Steuer-ID/Steuernummer nicht veröffentlichen.

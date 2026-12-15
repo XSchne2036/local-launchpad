@@ -12,7 +12,6 @@ export const Route = createFileRoute("/datenschutz")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://locallift.mrermin.de/datenschutz" },
       { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://locallift.mrermin.de/datenschutz" }],
   }),
@@ -24,7 +23,7 @@ function Page() {
   return <LegalPage title={t("Datenschutzerklärung")}>
       <section aria-labelledby="section-0" className="space-y-3"><h2 id="section-0" className="text-xl font-semibold text-foreground">{t("Verantwortlicher und Geltungsbereich")}</h2>
         <p>{t("Diese Erklärung beschreibt den derzeitigen technischen Stand von LocalLift als Website und installierbare Web-App. Verantwortlicher ist Björn Böttjer, Alte Landstr. 7, 79774 Albbruck, Deutschland. Kontakt: info@mrermin.de; siehe Impressum. Eine spätere Store-App oder neue Funktion erfordert eine erneute Prüfung.")}</p>
-        <p>{t("Die nutzende Firma entscheidet über Zwecke und Rechtsgrundlagen ihrer eigenen Kundenverwaltung und Akquise. Welche datenschutzrechtliche Rolle der LocalLift-Betreiber bei einzelnen Serveraktionen übernimmt, muss vor dem Launch vertraglich geklärt werden.")}</p>
+        <p>{t("Der Betreiber ist für die Verarbeitung beim Besuch dieser Website und bei Kontaktanfragen verantwortlich. Für die von einer nutzenden Firma verwalteten Kundendaten und die Rechtmäßigkeit ihrer Akquise bleibt diese Firma verantwortlich. Lokale Speicherung ersetzt keine eigene Rechtsgrundlage für Kundeninformationen.")}</p>
       </section>
       <section aria-labelledby="section-1" className="space-y-3"><h2 id="section-1" className="text-xl font-semibold text-foreground">{t("Lokale Kundendaten und Offline-Speicher")}</h2>
         <p>{t("Leads, Gesprächsnotizen, Kundenantworten, Rückrufzeiten, Anrufhistorie, Kampagnen und Einstellungen werden im Browser auf Ihrem Gerät gespeichert. Die veröffentlichte App legt dafür keine zentrale Kundendatenbank an. Im ausdrücklich aktivierten Laptop-Modus kann ein manueller Abgleich zusätzlich eine lokale Datei schreiben.")}</p>
@@ -34,7 +33,7 @@ function Page() {
       <section aria-labelledby="section-2" className="space-y-3"><h2 id="section-2" className="text-xl font-semibold text-foreground">{t("Hosting und notwendiges Cookie")}</h2>
         <p>{t("Die veröffentlichte Website wird über Lovable bereitgestellt. Online-Aufrufe und Serveraktionen übertragen technisch erforderliche Verbindungs- und Anfragedaten an die Hosting-Infrastruktur. Der Offline-Betrieb bereits gespeicherter Funktionen benötigt diese Aufrufe nicht.")}</p>
         <p>{t("Unser Hosting-Anbieter setzt ein unbedingt erforderliches Cookie. Es stellt sicher, dass jede geladene Seite aus derselben Version der Website stammt. Es enthält keine Informationen über Sie und läuft innerhalb von sieben Tagen ab.")}</p>
-        <p>{t("Hosting-Vertrag, mögliche technische Protokolle und deren Löschfristen sowie Auftragsverarbeitung und internationale Übermittlungen müssen vor Freigabe mit den tatsächlichen Anbieterunterlagen abgeglichen werden.")}</p>
+        <p>{t("Technische Anfragedaten dienen der Auslieferung, Fehlerbehebung und Sicherheit der Website. Hierfür werden insbesondere IP-Adresse, Zeitpunkt, angeforderte Seite sowie Browser- und Geräteinformationen verarbeitet. Dies ist von der unten beschriebenen Besucheranalyse zu unterscheiden, die keine IP-Adressen aufbewahrt. Informationen über die Verarbeitung beim Hosting-Anbieter finden Sie in dessen Datenschutzerklärung.")}</p>
       </section>
       <section aria-labelledby="section-3" className="space-y-3"><h2 id="section-3" className="text-xl font-semibold text-foreground">{t("Besucherstatistiken und Klickaufzeichnung")}</h2>
         <p>{t("Auf der veröffentlichten Website sind Lovables Besucherstatistiken und Klickaufzeichnung aktiviert. Die Editor-Vorschau wird nicht gezählt. Diese Analyse verwendet keine Cookies, speichert nichts auf Ihrem Gerät, bewahrt keine IP-Adressen auf und identifiziert Besucher nicht.")}</p>
@@ -48,7 +47,7 @@ function Page() {
       </section>
       <section aria-labelledby="section-5" className="space-y-3"><h2 id="section-5" className="text-xl font-semibold text-foreground">{t("KI-Pitch")}</h2>
         <p>{t("Nur bei ausdrücklichem Start wird ein Prompt über den App-Server und Lovables KI-Gateway an den Modellanbieter OpenAI geschickt. Er kann Firmenname, Branche, Ort, Adresse, Bewertungen, Kampagne, Gesprächsstatus, Notizen und Kundenantworten enthalten. Der erzeugte Pitch wird wieder lokal gespeichert.")}</p>
-        <p>{t("Übermitteln Sie keine sensiblen oder unnötigen personenbezogenen Angaben. Anbieterfristen, Verwendungsbedingungen und internationale Datenübermittlungen sind vor produktiver Nutzung zu prüfen; eine Garantie gegen Speicherung oder Training wird hier nicht behauptet.")}</p>
+        <p>{t("Übermitteln Sie keine sensiblen oder unnötigen personenbezogenen Angaben. Die Bearbeitung über externe Server ist keine Ende-zu-Ende-verschlüsselte Verarbeitung. Für den Umgang mit übermittelten Daten gelten auch die Bedingungen des KI-Gateways und Modellanbieters; LocalLift garantiert weder eine ausschließliche Verarbeitung in der EU noch einen generellen Ausschluss von Anbieterspeicherung.")}</p>
       </section>
       <section aria-labelledby="section-6" className="space-y-3"><h2 id="section-6" className="text-xl font-semibold text-foreground">{t("E-Mail und SMTP-Zugangsdaten")}</h2>
         <p>{t("Eigene SMTP-Einstellungen einschließlich Zugangsdaten liegen im Browser-Speicher. Beim Klick auf Senden werden Zugangsdaten, Empfänger, Betreff und Nachricht an den App-Server übermittelt, der den gewählten SMTP-Anbieter kontaktiert. Damit verlassen diese Daten Ihr Gerät, auch ohne zentrale Kundendatenbank. Ein mailto-Link öffnet dagegen Ihr eigenes E-Mail-Programm.")}</p>
@@ -63,9 +62,24 @@ function Page() {
         <p>{t("Accounts und die Ende-zu-Ende-verschlüsselte Weitergabe per Relay oder P2P sind geplant, aber noch nicht umgesetzt. LocalLift ist derzeit kein vollständig realisiertes Zero-Knowledge CRM.")}</p>
       </section>
       <section aria-labelledby="section-9" className="space-y-3"><h2 id="section-9" className="text-xl font-semibold text-foreground">{t("Rechtsgrundlagen und Ihre Rechte")}</h2>
-        <p>{t("Vor Freigabe sind die konkreten Rechtsgrundlagen je Verarbeitung festzulegen und zu dokumentieren. Je nach Zweck kommen insbesondere Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO), rechtliche Pflichten (lit. c), berechtigte Interessen nach Abwägung (lit. f) oder eine erforderliche Einwilligung (lit. a) in Betracht. Diese Aufzählung ersetzt keine Prüfung für den konkreten Betrieb.")}</p>
+        <p>{t("Die technische Bereitstellung und Absicherung der Website dient unserem berechtigten Interesse an einem funktionsfähigen und sicheren Angebot (Art. 6 Abs. 1 lit. f DSGVO). Die cookie-freien Besucherstatistiken dienen dem Interesse, Nutzung, Fehler und Bedienbarkeit unseres Angebots zu verstehen. Soweit eine Verarbeitung eine Einwilligung erfordert, ist Art. 6 Abs. 1 lit. a DSGVO maßgeblich; ein Klick auf eine Funktion ist nicht automatisch eine datenschutzrechtliche Einwilligung.")}</p>
         <p>{t("Soweit die gesetzlichen Voraussetzungen erfüllt sind, haben Sie Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. Eine Einwilligung kann mit Wirkung für die Zukunft widerrufen werden. Sie können sich bei einer zuständigen Datenschutzaufsichtsbehörde beschweren.")}</p>
-        <p>{t("Für lokal verwaltete Kundendaten wenden sich Betroffene an die verantwortliche nutzende Firma. Für Website-Verarbeitungen erreichen Sie Björn Böttjer unter info@mrermin.de. Eine abschließende rechtliche Prüfung bleibt Voraussetzung für den Launch.")}</p>
+        <p>{t("Für lokal verwaltete Kundendaten wenden sich Betroffene an die verantwortliche nutzende Firma. Für Website-Verarbeitungen und Datenschutzanfragen erreichen Sie Björn Böttjer unter info@mrermin.de. Wir können lokale Daten auf fremden Geräten nicht aus der Ferne einsehen oder löschen.")}</p>
+      </section>
+      <section aria-labelledby="section-10" className="space-y-3"><h2 id="section-10" className="text-xl font-semibold text-foreground">{t("Kontaktanfragen und Aufbewahrung")}</h2>
+        <p>{t("Wenn Sie uns per E-Mail kontaktieren, verarbeiten wir Ihre E-Mail-Adresse, gegebenenfalls Ihren Namen und den Nachrichteninhalt, um Ihr Anliegen zu beantworten. Empfänger sind der Betreiber und sein E-Mail-Anbieter. Bei vertragsbezogenen Anfragen ist Art. 6 Abs. 1 lit. b DSGVO die Grundlage, bei anderen Anfragen unser berechtigtes Interesse an der Beantwortung (Art. 6 Abs. 1 lit. f DSGVO).")}</p>
+        <p>{t("Wir bewahren Kontaktkorrespondenz auf, solange sie zur Bearbeitung Ihres Anliegens benötigt wird. Soweit gesetzliche Aufbewahrungspflichten oder die Geltendmachung, Ausübung oder Verteidigung von Rechtsansprüchen eine weitere Aufbewahrung erfordern, werden betroffene Informationen für diese Zwecke weiter aufbewahrt und danach gelöscht.")}</p>
+      </section>
+      <section aria-labelledby="section-11" className="space-y-3"><h2 id="section-11" className="text-xl font-semibold text-foreground">{t("Empfänger und Verarbeitung außerhalb der EU")}</h2>
+        <p>{t("Abhängig von der verwendeten Funktion erhalten Lovable, Google, OpenAI, der gewählte SMTP-Anbieter oder ein von Ihnen geöffneter Kommunikations- oder Website-Dienst die jeweils beschriebenen Daten. Diese Anbieter können Daten außerhalb der EU und des EWR verarbeiten. Die konkrete Schutzgrundlage und Speicherdauer hängen vom Anbieter und dem jeweiligen Vertragsverhältnis ab; diese Erklärung behauptet keine pauschale EU-Hosting- oder Löschgarantie.")}</p>
+        <a href="https://lovable.dev/privacy" target="_blank" rel="noopener noreferrer" className="mr-4 inline-block text-primary underline underline-offset-4">Lovable</a>
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="mr-4 inline-block text-primary underline underline-offset-4">Google</a>
+        <a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener noreferrer" className="mr-4 inline-block text-primary underline underline-offset-4">OpenAI</a>
+      </section>
+      <section aria-labelledby="section-12" className="space-y-3"><h2 id="section-12" className="text-xl font-semibold text-foreground">{t("Widerspruch und Datenschutzaufsicht")}</h2>
+        <p>{t("Sie können einer Verarbeitung auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO aus Gründen widersprechen, die sich aus Ihrer besonderen Situation ergeben (Art. 21 DSGVO). Einer Verarbeitung für Direktwerbung können Sie jederzeit widersprechen. Richten Sie Ihren Widerspruch an info@mrermin.de beziehungsweise für Akquise durch eine andere Firma an diese Firma.")}</p>
+        <p>{t("Sie können sich insbesondere an den Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg oder an die Aufsichtsbehörde Ihres Aufenthaltsorts wenden.")}</p>
+        <a href="https://www.baden-wuerttemberg.datenschutz.de/" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">LfDI Baden-Württemberg</a>
       </section>
   </LegalPage>;
 }

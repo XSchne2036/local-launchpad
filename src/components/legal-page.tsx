@@ -17,11 +17,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
       <div className="mb-5 flex items-center gap-2 text-sm text-primary"><ShieldCheck className="size-4" />{t("Rechtliche Informationen")}</div>
       <h1 className="font-display text-3xl font-bold sm:text-5xl">{title}</h1>
       <p className="mt-4 text-sm text-muted-foreground">{t("Stand: 15. Dezember 2026")}</p>
-      <aside className="my-8 rounded-xl border border-border bg-secondary p-5" aria-label={t("Entwurf · nicht freigegeben")}>
-        <h2 className="font-semibold">{t("Entwurf · nicht freigegeben")}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("Diese Seiten sind ein Entwurf zur rechtlichen Prüfung. Anbietervereinbarungen, Rechtsgrundlagen, Löschfristen und gegebenenfalls weitere Pflichtangaben müssen vor dem Launch geprüft und ergänzt werden.")}</p>
-      </aside>
-      <div className="space-y-10 text-base leading-relaxed text-muted-foreground">{children}</div>
+      <div className="mt-10 space-y-10 text-base leading-relaxed text-muted-foreground">{children}</div>
     </main>
     <footer className="border-t border-border px-5 py-6">
       <nav aria-label={t("Rechtliche Informationen")} className="mx-auto flex max-w-4xl flex-wrap gap-6 text-sm">

@@ -12,7 +12,6 @@ export const Route = createFileRoute("/impressum")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://locallift.mrermin.de/impressum" },
       { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex, follow" },
     ],
     links: [{ rel: "canonical", href: "https://locallift.mrermin.de/impressum" }],
   }),
@@ -22,7 +21,7 @@ export const Route = createFileRoute("/impressum")({
 function Page() {
   const { t } = useI18n();
   return <LegalPage title={t("Impressum")}>
-      <section aria-labelledby="section-0" className="space-y-3"><h2 id="section-0" className="text-xl font-semibold text-foreground">{t("Angaben zum Betreiber")}</h2>
+      <section aria-labelledby="section-0" className="space-y-3"><h2 id="section-0" className="text-xl font-semibold text-foreground">{t("Angaben gemäß § 5 DDG")}</h2>
         <p className="font-medium text-foreground">Björn Böttjer</p>
         <p>{t("Betreiber von LocalLift · Kleinunternehmer")}</p>
       </section>
@@ -31,9 +30,6 @@ function Page() {
       </section>
       <section aria-labelledby="section-2" className="space-y-3"><h2 id="section-2" className="text-xl font-semibold text-foreground">{t("Kontakt und Datenschutzanfragen")}</h2>
         <a href="mailto:info@mrermin.de" className="text-primary underline underline-offset-4">info@mrermin.de</a>
-      </section>
-      <section aria-labelledby="section-3" className="space-y-3"><h2 id="section-3" className="text-xl font-semibold text-foreground">{t("Weitere Pflichtangaben prüfen")}</h2>
-        <p>{t("Abhängig vom Betreiber sind Vertretungsberechtigte, Register und Registernummer, Umsatzsteuer-Identifikationsnummer sowie berufsrechtliche Angaben zu ergänzen, sofern einschlägig. Ein zusätzlicher unmittelbarer Kontaktweg und gegebenenfalls eine redaktionell verantwortliche Person sind ebenfalls zu prüfen.")}</p>
       </section>
       <section aria-labelledby="section-4" className="space-y-3"><h2 id="section-4" className="text-xl font-semibold text-foreground">{t("Nutzung für Akquise")}</h2>
         <p>{t("LocalLift erteilt keine Erlaubnis für Werbeanrufe oder Werbenachrichten. Nutzer müssen die Regeln im jeweiligen Zielland und die Rechtsgrundlage für ihre Kundendaten prüfen. Ein Hinweis allein macht unzulässige Akquise nicht zulässig.")}</p>
