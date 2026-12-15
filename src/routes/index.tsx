@@ -370,7 +370,7 @@ function Compliance() {
   const { t } = useI18n();
   const items = [
     { icon: Building2, title: t("Nur Geschäftskunden"), text: t("Die Suche liefert öffentliche Unternehmenseinträge von Google Maps. Werbeanrufe bei Verbrauchern sind in Deutschland ohne vorherige ausdrückliche Einwilligung unzulässig (§ 7 Abs. 2 Nr. 1 UWG).") },
-    { icon: Scale, title: t("Mutmaßliche Einwilligung prüfen"), text: t("Auch bei Unternehmen braucht ein Werbeanruf in Deutschland zumindest eine mutmaßliche Einwilligung. Ob Ihr Angebot einen ausreichenden sachlichen Bezug zum Betrieb hat, hängt vom Einzelfall ab; ein Google-Eintrag allein genügt dafür nicht. LocalLift prüft das nicht für Sie.") },
+    { icon: Scale, title: t("Mutmaßliche Einwilligung prüfen"), text: t("Auch bei Unternehmen setzt ein Werbeanruf in Deutschland zumindest eine mutmaßliche Einwilligung voraus (§ 7 Abs. 2 Nr. 1 UWG). Sie liegt vor, wenn konkrete Umstände ein sachliches Interesse des Betriebs an Ihrem Angebot erwarten lassen; ein Google-Eintrag allein genügt dafür nicht.") },
     { icon: PhoneOff, title: t("Absagen bleiben Absagen"), text: t("Markieren Sie einen Kontakt als „Absage“, legt der Power-Dialer ihn nicht mehr vor. Der Vermerk bleibt in Ihrer Liste sichtbar, damit Sie ihn nicht versehentlich erneut anrufen.") },
     { icon: MessageCircleQuestion, title: t("Offen sagen, woher die Nummer stammt"), text: t("Fragt ein Angerufener nach der Quelle, enthält der Gesprächsleitfaden eine ehrliche Antwort für gesuchte Leads: aus dem öffentlichen Unternehmenseintrag bei Google Maps.") },
   ];
@@ -388,7 +388,7 @@ function Compliance() {
           <p className="text-sm text-muted-foreground leading-relaxed">{item.text}</p>
         </article>)}
       </div>
-      <p className="mt-6 text-sm text-muted-foreground">{t("Keine Rechtsberatung. LocalLift erteilt keine Erlaubnis für Werbeanrufe; die Verantwortung für jeden Anruf liegt bei Ihnen.")} <Link to="/impressum" className="underline underline-offset-4">{t("Impressum")}</Link></p>
+      <p className="mt-6 text-sm text-muted-foreground">{t("Für die Zulässigkeit jedes Anrufs ist das anrufende Unternehmen verantwortlich.")} <Link to="/impressum" className="underline underline-offset-4">{t("Impressum")}</Link></p>
     </div>
   </section>;
 }

@@ -28,11 +28,11 @@ function Page() {
       <section aria-labelledby="section-1" className="space-y-3"><h2 id="section-1" className="text-xl font-semibold text-foreground">{t("Geschäftsanschrift")}</h2>
         <address className="not-italic">Alte Landstr. 7<br />79774 Albbruck<br />{t("Deutschland")}</address>
       </section>
-      <section aria-labelledby="section-2" className="space-y-3"><h2 id="section-2" className="text-xl font-semibold text-foreground">{t("Kontakt und Datenschutzanfragen")}</h2>
+      <section aria-labelledby="section-2" className="space-y-3"><h2 id="section-2" className="text-xl font-semibold text-foreground">{t("Kontakt")}</h2>
         <a href="mailto:info@mrermin.de" className="text-primary underline underline-offset-4">info@mrermin.de</a>
       </section>
-      <section aria-labelledby="section-4" className="space-y-3"><h2 id="section-4" className="text-xl font-semibold text-foreground">{t("Nutzung für Akquise")}</h2>
-        <p>{t("LocalLift erteilt keine Erlaubnis für Werbeanrufe oder Werbenachrichten. Nutzer müssen die Regeln im jeweiligen Zielland und die Rechtsgrundlage für ihre Kundendaten prüfen. Ein Hinweis allein macht unzulässige Akquise nicht zulässig.")}</p>
+      <section aria-labelledby="section-4" className="space-y-3"><h2 id="section-4" className="text-xl font-semibold text-foreground">{t("Verantwortlich für den Inhalt")}</h2>
+        <p>{t("Björn Böttjer, Anschrift wie oben (§ 18 Abs. 2 MStV).")}</p>
       </section>
   </LegalPage>;
 }
