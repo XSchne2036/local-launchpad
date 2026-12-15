@@ -138,6 +138,17 @@ export function deleteLead(workspace: Workspace, id: string): Workspace {
   };
 }
 
+/** Beispiel-Leads zum Ausprobieren: entfernen samt Testnotizen, eigene Leads bleiben unberührt. */
+export function removeLeads(workspace: Workspace, ids: string[]): Workspace {
+  return ids.reduce((next, id) => deleteLead(next, id), workspace);
+}
+export function addSampleLeads(workspace: Workspace, samples: Lead[]): Workspace {
+  const ids = new Set(samples.map((lead) => lead.id));
+  const existing = new Set(workspace.leads.map((lead) => lead.id));
+  return { ...workspace, leads: [...workspace.leads, ...samples.filter((lead) => !existing.has(lead.id))],
+    deletedLeads: (workspace.deletedLeads ?? []).filter((id) => !ids.has(id)) };
+}
+
 export function importWorkspaceFile(workspace: Workspace, value: unknown): Workspace {
   if (Array.isArray(value)) {
     const leads = legacyLeads(value);

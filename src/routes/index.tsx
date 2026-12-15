@@ -201,9 +201,9 @@ function Privacy() {
           <p className="text-sm text-muted-foreground leading-relaxed">{t("Google-Suche, KI-Pitch, Website-Builder und E-Mail benötigen Internet und verarbeiten die dafür übermittelten Daten über Server bzw. externe Anbieter. Lokale Speicherung allein bedeutet weder Verschlüsselung noch automatische DSGVO-Konformität.")}</p>
         </div>
         <div className="p-6 rounded-2xl border border-border">
-          <span className="inline-block text-xs text-muted-foreground bg-secondary px-3 py-1 rounded-full mb-3">{t("Geplant · noch nicht verfügbar")}</span>
+          <span className="inline-block text-xs text-muted-foreground bg-secondary px-3 py-1 rounded-full mb-3">{t("Teilweise umgesetzt")}</span>
           <h3 className="font-semibold mb-3">{t("Unser Ziel: Zero-Knowledge CRM")}</h3>
-          <p className="text-sm text-muted-foreground leading-relaxed">{t("Ergebnisse Ende-zu-Ende-verschlüsselt vom Agenten an die Firma senden — per Relay oder P2P, ohne lesbare Kundendaten beim Vermittler. Accounts und diese verschlüsselte Weitergabe sind noch nicht umgesetzt.")}</p>
+          <p className="text-sm text-muted-foreground leading-relaxed">{t("Ergebnisse lassen sich bereits Ende-zu-Ende-verschlüsselt vom Agenten an die Firma übergeben: Nur das gekoppelte Gerät der Firma kann die Datei öffnen, und Sie senden sie selbst. Accounts und eine automatische Übertragung per Relay oder P2P sind noch nicht umgesetzt.")}</p>
         </div>
       </div>
     </div>

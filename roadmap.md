@@ -30,4 +30,7 @@
 - [x] Startseite: Vertrauens-Hinweise; Datenschutzerklärung um Einsprechen und verschlüsselte Sicherung ergänzt.
 - [ ] Einsprechen auf dem echten Agenten-Handy testen (Mikrofon-Freigabe, iPhone) — wartet auf Veröffentlichung.
 - [ ] Android-Paket über PWABuilder erstellen — wartet auf Veröffentlichung und das Play-Console-Konto des Betreibers.
-- [ ] Verschlüsselte Weitergabe von Account zu Account (Relay/P2P) — wartet auf Entscheidung zu Accounts ohne Lovable Cloud.
+- [x] Verschlüsselte Übergabe Agent → Firma per Kopplungs-Code/QR (Datei, selbst versendet); im Browser mit zwei Geräten geprüft.
+- [ ] Automatische Übertragung per Relay/P2P und Accounts — wartet auf Entscheidung, wo ein Vermittler ohne Lovable Cloud laufen soll.
+- [x] Starthilfe im Cockpit: Anleitung in 3 Schritten, Beispiel-Leads entfernen/laden.
+- [ ] Google-Play-Nachweis (/.well-known/assetlinks.json) — Adresse steht, wartet auf Paketname und Fingerabdruck aus PWABuilder.

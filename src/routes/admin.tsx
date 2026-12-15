@@ -10,7 +10,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } f
 import { SwipeCard, type SwipeCardHandle } from "@/components/swipe-card";
 import { SWIPE_OUTCOME, type SwipeDir } from "@/lib/swipe";
 import { Button } from "@/components/ui/button";
-import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeSearchResults, importWorkspaceFile, editLead, deleteLead, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
+import { STATUSES, loadWorkspace, saveWorkspace, updateCall, recordCall, callsOnDay, queueSearch, mergeSearchResults, importWorkspaceFile, editLead, deleteLead, removeLeads, addSampleLeads, type CallState, type Workspace, type SearchJob } from "@/lib/local-workspace";
 import { runPlacesSearch } from "@/lib/search.functions";
 import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
@@ -24,6 +24,8 @@ import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
 import { VoiceDebrief } from "@/components/voice-debrief";
 import { applyDebrief } from "@/lib/debrief";
 import { dailyReport, dailyReportText } from "@/lib/daily-report";
+import { HandoverPanel } from "@/components/handover-panel";
+import { isHandover, openHandover } from "@/lib/handover";
 import { MIN_PASSPHRASE, decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/secure-backup";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
@@ -158,6 +160,22 @@ function CallCenter() {
   useEffect(() => { if (restored) getSafeLocalStorage().setItem("ll-search-input-v1", JSON.stringify({ sq, region: sRegion })); }, [restored, sq, sRegion]);
 
   const [manual, setManual] = useState(false);
+  const [guideHidden, setGuideHidden] = useState(true);
+  useEffect(() => { setGuideHidden(getSafeLocalStorage().getItem("ll-onboarding-v1") === "done"); if (window.location.hash.startsWith("#pair=")) setMenuOpen(true); }, []);
+  const hideGuide = () => { getSafeLocalStorage().setItem("ll-onboarding-v1", "done"); setGuideHidden(true); };
+  const sampleCount = workspace.leads.filter((l) => DEMO.some((d) => d.id === l.id)).length;
+  const removeSamples = () => {
+    if (!confirm(t("Alle Beispiel-Leads samt Testnotizen entfernen? Eigene Leads bleiben erhalten."))) return;
+    persist(removeLeads(workspaceRef.current, DEMO.map((d) => d.id)));
+    saveSession([], []); setActiveId("");
+    const done = { text: "Beispiel-Leads entfernt.", ok: true }; setMsg(done); setMenuMsg(done);
+  };
+  const loadSamples = () => {
+    persist(addSampleLeads(workspaceRef.current, DEMO));
+    const done = { text: "Beispiel-Leads geladen. Die Nummern sind erfunden – bitte nicht anrufen.", ok: true }; setMsg(done); setMenuMsg(done);
+  };
+  const searchInput = useRef<HTMLInputElement>(null);
+  const goSearch = async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); searchInput.current?.focus(); };
   const [editing, setEditing] = useState<Lead | null>(null);
 
   const remove = (lead: Lead) => {
@@ -260,7 +278,7 @@ function CallCenter() {
         const passphrase = prompt(t("Passwort der verschlüsselten Sicherung eingeben:"));
         if (!passphrase) return;
         parsed = await decryptBackup(parsed, passphrase);
-      }
+      } else if (isHandover(parsed)) parsed = await openHandover(getSafeLocalStorage(), parsed);
       const next = importWorkspaceFile(workspaceRef.current, parsed);
       persist(next);
       setMsg({ text: t("{0} Leads nach Import verfügbar. Lokale Änderungen bleiben erhalten.", [next.leads.length]), ok: true });
@@ -370,7 +388,8 @@ function CallCenter() {
           <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> {t("Daten importieren")}</Button>
           <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label={t("Sicherung importieren")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
           <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> {t("Lead anlegen")}</Button>
-          <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} {t("Beispieldaten ·")} {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} {t("gespeicherte Leads")}</span>
+          {sampleCount > 0 ? <Button variant="outline" onClick={removeSamples}><Trash2 /> {t("Beispiel-Leads entfernen")}</Button> : <Button variant="outline" onClick={loadSamples}><Plus /> {t("Beispiel-Leads laden")}</Button>}
+          <span className="text-xs text-muted-foreground">{sampleCount} {t("Beispieldaten ·")} {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} {t("gespeicherte Leads")}</span>
         </div>
         {menuMsg && <p role={menuMsg.ok ? "status" : "alert"} className={`text-sm ${menuMsg.ok ? "text-primary" : "text-destructive"}`}>{t(menuMsg.text)}</p>}
         <p className="text-xs text-muted-foreground">{t("Die verschlüsselte Sicherung wird auf diesem Gerät mit Ihrem Passwort verschlüsselt. Das Tagesergebnis ist lesbarer Text – nur an berechtigte Personen senden.")}</p>
@@ -381,6 +400,7 @@ function CallCenter() {
           <WebsiteFields />
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
+        <HandoverPanel getWorkspace={() => workspaceRef.current} />
         <CampaignPanel />
         <AutodialPanel />
         <SmtpPanel />
@@ -393,10 +413,26 @@ function CallCenter() {
         }} />
           </SheetContent>
         </Sheet>
+        {restored && leads.length === 0 && <section aria-label={t("Noch keine Leads")} className="max-w-4xl rounded-xl border border-dashed border-border p-5 space-y-3">
+          <h2 className="font-semibold">{t("Noch keine Leads")}</h2>
+          <p className="text-sm text-muted-foreground">{t("Suchen Sie nach Betrieben oder laden Sie Beispiel-Leads, um den Power-Dialer und das Einsprechen auszuprobieren.")}</p>
+          <div className="flex flex-wrap gap-2"><Button onClick={loadSamples}><Plus /> {t("Beispiel-Leads laden")}</Button><Button variant="outline" onClick={() => void goSearch()}><Search /> {t("Zur Suche")}</Button></div>
+        </section>}
+        {restored && !guideHidden && sampleCount > 0 && <section aria-label={t("So starten Sie")} className="max-w-4xl rounded-xl border border-primary/40 bg-primary/5 p-4 space-y-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+            <h2 className="font-semibold min-w-0">{t("So starten Sie")}</h2>
+            <Button size="sm" variant="ghost" onClick={hideGuide}>{t("Ausblenden")}</Button>
+          </div>
+          <ol className="grid gap-3 sm:grid-cols-3 text-sm">
+            <li className="space-y-2"><p><strong>1. {t("Üben")}</strong> – {t("Mit den Beispiel-Leads wischen, Einwände lesen und ein Gespräch einsprechen. Die Nummern sind erfunden – bitte nicht anrufen.")}</p><Button size="sm" variant="outline" onClick={() => setView("dialer")}>{t("Power-Dialer öffnen")}</Button></li>
+            <li className="space-y-2"><p><strong>2. {t("Eigene Leads suchen")}</strong> – {t("Zum Beispiel „Friseur in Berlin“. Treffer werden auf diesem Gerät gespeichert.")}</p><Button size="sm" variant="outline" onClick={() => void goSearch()}>{t("Zur Suche")}</Button></li>
+            <li className="space-y-2"><p><strong>3. {t("Aufräumen")}</strong> – {t("Entfernen Sie die Beispiele, sobald Sie eigene Leads haben.")}</p><Button size="sm" variant="outline" onClick={removeSamples}>{t("Beispiel-Leads entfernen")}</Button></li>
+          </ol>
+        </section>}
         {view === "list" && <section className="border-y border-border py-4 space-y-3">
           <div className="text-sm font-semibold flex items-center gap-2"><Radar className="size-4 text-primary" /> {t("Leads finden")}</div>
           <div className="flex flex-wrap gap-2 items-center">
-            <input aria-label={t("Suchbegriff")} value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder={t("z. B. Friseur in Berlin Mitte")} className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <input ref={searchInput} aria-label={t("Suchbegriff")} value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder={t("z. B. Friseur in Berlin Mitte")} className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
             <select aria-label={t("Suchland")} value={sRegion} onChange={(e) => setSRegion(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
               {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
             </select>

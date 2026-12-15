@@ -16,7 +16,7 @@
 - Use @lovable.dev/vite-tanstack-config with automatic deployment bundling and the custom server entry; preserve local environment loading and React deduplication. Why: published server dependencies must be bundled while laptop development remains hosting-independent.
 - Keep interface translations in the shared language context and bundled dictionary; hydrate language preference through safe-local-storage, and pass the selected locale to outgoing builder/email links without translating stored lead or call data. Why: language switching must work offline without hydration mismatches or altering customer records.
 - AI (pitch.*, debrief.*): logic in `<name>.ts`, gateway only in `.server.ts` behind `.functions.ts`, on explicit click; pitch stored as `aiPitch`, voice debrief saved only after review; static script stays the fallback. Why: offline-safe, no automatic spending.
-- Campaign: safe-local-storage, no database.
+- Campaign: safe-local-storage.
 - Calls: taps append `callLog`; union on merge; outcomes never count.
 - Termin-Magnet ordering: pure, tested `call-queue.ts`. Why: callbacks without popups.
 
@@ -28,4 +28,5 @@
 
 - Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:.
 - Offline: only pwa.ts registers /sw.js; never in previews.
-- Encrypted backup: secure-backup.ts, WebCrypto on device only. Why: no readable data in transit.
+- Backup: secure-backup.ts; agent→company: handover.ts (key in URL hash); WebCrypto on device. Why: no readable transit data.
+- Play: twa.ts → assetlinks.json.
