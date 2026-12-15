@@ -13,6 +13,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { LanguageSwitch } from "@/components/language-switch";
 
+import { useEffect } from "react";
+import { setupOfflineApp } from "@/lib/pwa";
+
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -78,6 +81,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
       { name: "description", content: t("LocalLift findet lokale Unternehmen ohne Website auf Google Maps und erstellt automatisch moderne, SEO-optimierte Landingpages mit KI.") },
       { name: "author", content: "LocalLift" },
+      { name: "theme-color", content: "#0b0b14" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "LocalLift" },
       { property: "og:title", content: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
       { property: "og:description", content: t("LocalLift findet lokale Unternehmen ohne Website und erstellt automatisch moderne, SEO-optimierte Landingpages mit KI.") },
       { property: "og:type", content: "website" },
@@ -89,6 +95,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
     scripts: [
       {
@@ -134,6 +142,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { void setupOfflineApp(); }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

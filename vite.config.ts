@@ -1,5 +1,6 @@
 import { loadEnv, type ConfigEnv } from "vite";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { VitePWA } from "vite-plugin-pwa";
 
 // The shared config bundles deployment dependencies in Lovable and keeps
 // ordinary Vite development/builds outside Lovable independent of hosting.
@@ -15,6 +16,34 @@ export default async (env: ConfigEnv) => {
   return defineConfig({
     tanstackStart: { server: { entry: "server" } },
     vite: {
+      plugins: [
+        // Offline app shell for the published site; registration lives in src/lib/pwa.ts only.
+        VitePWA({
+          strategies: "generateSW",
+          registerType: "autoUpdate",
+          injectRegister: null,
+          filename: "sw.js",
+          outDir: "dist/client",
+          manifest: false,
+          devOptions: { enabled: false },
+          workbox: {
+            navigateFallback: null,
+            cleanupOutdatedCaches: true,
+            globPatterns: ["**/*.{js,css,png,jpg,jpeg,webp,svg,ico,woff2,webmanifest}"],
+            runtimeCaching: [
+              {
+                urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
+                handler: "NetworkFirst",
+                options: { networkTimeoutSeconds: 4, matchOptions: { ignoreSearch: true } },
+              },
+              {
+                urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/__l5e/assets-v1/"),
+                handler: "CacheFirst",
+              },
+            ],
+          },
+        }),
+      ],
       server: {
         allowedHosts: true,
         host: "0.0.0.0",

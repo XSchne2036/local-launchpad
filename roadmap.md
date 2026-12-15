@@ -9,3 +9,6 @@
 
 - [ ] Neue Version veröffentlichen und auf locallift.mrermin.de bestätigen — wartet auf Veröffentlichung.
 - [ ] Frühere Site-/Claim-/Versions-/Tunnel-Sonderfunktionen — warten auf Builder-Rückmeldungen/Hosting-Zugang.
+- [x] Offline-App (PWA): installierbar, Cockpit und Dialer öffnen ohne Internet.
+- [ ] Offline-App veröffentlichen und auf dem Agenten-Handy installieren — wartet auf Veröffentlichung.
+- [ ] Apps für Google Play / App Store — in diesem Projekt nicht möglich; wartet auf Entscheidung zum Weg.

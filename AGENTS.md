@@ -1,6 +1,6 @@
 # Project rules
 
-- Phone numbers are normalised per search country in `src/lib/phone.ts`: libphonenumber first, its single table as fallback. Why: search and cockpit must produce identical links.
+- Phone numbers: normalise in `src/lib/phone.ts`, libphonenumber first, its table as fallback. Why: identical links everywhere.
 - `/admin` hydrates its local workspace without network requests; explicit actions alone call same-origin server functions, and failed searches remain jobs, not generated leads. Why: offline operation must preserve data without fabricating Google results.
 - Keep the workspace schema, persistence, pending call edits, and search queue in `src/lib/local-workspace.ts`; synchronize only acknowledged edits. Why: one tested boundary prevents offline data loss and remote overwrites.
 - Lead edits/deletions and per-lead customer responses/callback times stay local; merge remote rows through override/tombstone lists and preserve local call fields. Why: manual reads must not undo local edits or resurrect deleted entries.
@@ -26,4 +26,5 @@
 - Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
-- Dialer: dialer.ts; URL view; local progress; autodial.ts (off by default). Swipes: swipe.ts. Calls: phoneKind picks WhatsApp vs tel:.
+- Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:.
+- Offline: vite-plugin-pwa; only pwa.ts registers /sw.js, never in previews.
