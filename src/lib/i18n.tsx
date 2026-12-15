@@ -46,8 +46,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => { updateLocale(resolveLocale(getSafeLocalStorage().getItem(LOCALE_KEY))); }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
-    const title = pathname === "/admin" ? "Akquise-Cockpit — LocalLift" : "LocalLift — Automatische Webseiten für lokale Unternehmen";
-    const description = pathname === "/admin" ? "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." : "Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI.";
+    const title = pathname === "/admin" ? "Akquise-Cockpit — LocalLift" : "LocalLift — Privacy-First CRM für Ihre Akquise";
+    const description = pathname === "/admin" ? "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." : "Offline-First CRM mit lokal gespeicherten Leads, Power-Dialer und Gesprächsnotizen. Ihre Kundendaten bleiben unter Ihrer Kontrolle.";
     document.title = translate(locale, title);
     for (const [selector, value] of [["meta[name='description']", description], ["meta[property='og:title']", title], ["meta[property='og:description']", description], ["meta[name='twitter:title']", title], ["meta[name='twitter:description']", description]]) {
       if (selector && value) document.querySelector(selector)?.setAttribute("content", translate(locale, value));

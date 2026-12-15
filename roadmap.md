@@ -12,3 +12,6 @@
 - [x] Offline-App (PWA): installierbar, Cockpit und Dialer öffnen ohne Internet.
 - [ ] Offline-App veröffentlichen und auf dem Agenten-Handy installieren — wartet auf Veröffentlichung.
 - [ ] Apps für Google Play / App Store — in diesem Projekt nicht möglich; wartet auf Entscheidung zum Weg.
+
+- [x] Startseite: Privacy-First, transparente Grenzen und Zero-Knowledge als geplantes Ziel.
+- [x] PWABuilder: Kategorien, Sprache und echte datensichere Screenshots ergänzt; Manifest und Bilder lokal geprüft.

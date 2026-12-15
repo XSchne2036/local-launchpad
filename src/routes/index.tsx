@@ -17,16 +17,16 @@ export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
-      { title: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
-      { name: "description", content: t("Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI.") },
-      { property: "og:title", content: t("LocalLift — Automatische Webseiten für lokale Unternehmen") },
-      { property: "og:description", content: t("Wir finden lokale Unternehmen ohne Website auf Google Maps und erstellen automatisch moderne, SEO-optimierte Landingpages mit KI.") },
-      { property: "og:url", content: "https://webseitenmacher.lovable.app/" },
+      { title: t("LocalLift — Privacy-First CRM für Ihre Akquise") },
+      { name: "description", content: t("Offline-First CRM mit lokal gespeicherten Leads, Power-Dialer und Gesprächsnotizen. Ihre Kundendaten bleiben unter Ihrer Kontrolle.") },
+      { property: "og:title", content: t("LocalLift — Privacy-First CRM für Ihre Akquise") },
+      { property: "og:description", content: t("Offline-First CRM mit lokal gespeicherten Leads, Power-Dialer und Gesprächsnotizen. Ihre Kundendaten bleiben unter Ihrer Kontrolle.") },
+      { property: "og:url", content: "https://locallift.mrermin.de/" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "canonical", href: "https://webseitenmacher.lovable.app/" },
+      { rel: "canonical", href: "https://locallift.mrermin.de/" },
     ],
     scripts: [
       {
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/")({
           name: "LocalLift",
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web",
-          url: "https://webseitenmacher.lovable.app/",
+          url: "https://locallift.mrermin.de/",
           offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
         }),
       },
@@ -51,6 +51,7 @@ function Landing() {
     <div id="top" className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <Nav />
       <Hero />
+      <Privacy />
       <LogosStrip />
       <HowItWorks />
       <Features />
@@ -74,6 +75,7 @@ function Nav() {
         <nav className="hidden lg:flex items-center gap-4 text-sm text-muted-foreground">
           <a href="#how" onClick={scrollTo("how")} className="hover:text-foreground transition">{t("So funktioniert's")}</a>
           <a href="#features" onClick={scrollTo("features")} className="hover:text-foreground transition">Features</a>
+          <a href="#privacy" onClick={scrollTo("privacy")} className="hover:text-foreground transition">{t("Datenschutz")}</a>
           <a href="#pricing" onClick={scrollTo("pricing")} className="hover:text-foreground transition">{t("Preise")}</a>
           <a href="#languages" onClick={scrollTo("languages")} className="hover:text-foreground transition">{t("Sprachen")}</a>
         </nav>
@@ -104,13 +106,13 @@ function Hero() {
       <div className="max-w-5xl mx-auto text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-border bg-card/40 backdrop-blur text-xs text-muted-foreground mb-8">
           <span className="size-1.5 rounded-full bg-accent animate-pulse-glow" />
-          {t("Vollautomatisch · KI-generiert · DSGVO-konform")}</div>
+          Privacy-First CRM · {t("Offline-First")}</div>
         <h1 className="text-5xl md:text-7xl font-bold leading-[1.05] tracking-tight">
-          {t("Webseiten für Unternehmen,")}<br />
-          <span className="text-gradient">{t("die noch keine haben.")}</span>
+          {t("Ihre Akquise. Ihre Daten.")}<br />
+          <span className="text-gradient">{t("Auch ohne Internet.")}</span>
         </h1>
         <p className="mt-7 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
-          {t("Wir scannen Google Maps, finden lokale Unternehmen ohne Online-Auftritt und erstellen automatisch moderne, SEO-optimierte Landingpages — bereit zum Claimen.")}</p>
+          {t("Leads, Power-Dialer und Gesprächsnotizen in einem Offline-First CRM. Arbeiten Sie lokal weiter und entscheiden Sie selbst, welche Daten Sie weitergeben.")}</p>
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
           <Button asChild className="group"><Link to="/admin">
             {t("Jetzt starten")}<ArrowRight className="size-4 group-hover:translate-x-1 transition" />
@@ -144,8 +146,8 @@ function DashboardMock() {
           <div className="size-3 rounded-full bg-accent/60" />
           <div className="size-3 rounded-full bg-primary/60" />
         </div>
-        <div className="text-xs text-muted-foreground">app.locallift.io</div>
-        <div className="text-xs px-2 py-1 rounded-md bg-secondary text-muted-foreground">{t("128 Sites")}</div>
+        <div className="text-xs text-muted-foreground">{t("Illustration · Beispieldaten")}</div>
+        <div className="text-xs px-2 py-1 rounded-md bg-secondary text-muted-foreground">{t("Lokal auf Ihrem Gerät")}</div>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         {sites.map((s) => (
@@ -165,6 +167,42 @@ function DashboardMock() {
       </div>
     </div>
   );
+}
+
+function Privacy() {
+  const { t } = useI18n();
+  const items = [
+    { icon: Lock, title: t("Lokal statt zentral"), text: t("Leads und Gesprächsnotizen werden im Browser auf Ihrem Gerät gespeichert, nicht in einer zentralen CRM-Datenbank. Sichern Sie sie regelmäßig per Export.") },
+    { icon: Zap, title: t("Weiterarbeiten ohne Internet"), text: t("Nach Installation und erstem Online-Öffnen der veröffentlichten App bleiben gespeicherte Leads, Dialer, Notizen und Rückrufe offline verfügbar. Telefonate brauchen Telefonnetz; WhatsApp braucht Internet.") },
+    { icon: ShieldCheck, title: t("Sie entscheiden über die Weitergabe"), text: t("Exportieren und teilen Sie Sicherungen selbst. Aktuelle JSON-Exporte sind nicht verschlüsselt: Geben Sie sie nur an berechtigte Personen über einen sicheren Weg weiter.") },
+  ];
+  return <section id="privacy" className="px-6 py-24 border-y border-border bg-card/20">
+    <div className="max-w-6xl mx-auto">
+      <div className="max-w-3xl mb-10">
+        <div className="flex items-center gap-2 text-accent text-sm mb-4"><ShieldCheck className="size-5" />Privacy-First CRM</div>
+        <h2 className="text-3xl md:text-5xl font-bold mb-5">{t("Ihre Kundendaten gehören Ihnen.")}</h2>
+        <p className="text-lg text-muted-foreground">{t("Keine Pflicht, Ihre Kundenliste zentral zu hosten. Lokale Verwaltung zuerst, externe Dienste nur für die Aktionen, die Sie auslösen.")}</p>
+      </div>
+      <div className="grid md:grid-cols-3 gap-5">
+        {items.map((item) => <article key={item.title} className="rounded-2xl border border-border bg-background/50 p-6">
+          <item.icon className="size-7 text-accent mb-4" />
+          <h3 className="font-semibold text-lg mb-3">{item.title}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">{item.text}</p>
+        </article>)}
+      </div>
+      <div className="mt-6 grid md:grid-cols-2 gap-5">
+        <div className="p-6 rounded-2xl border border-border">
+          <h3 className="font-semibold mb-3">{t("Transparent über die Grenzen")}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">{t("Google-Suche, KI-Pitch, Website-Builder und E-Mail benötigen Internet und verarbeiten die dafür übermittelten Daten über Server bzw. externe Anbieter. Lokale Speicherung allein bedeutet weder Verschlüsselung noch automatische DSGVO-Konformität.")}</p>
+        </div>
+        <div className="p-6 rounded-2xl border border-border">
+          <span className="inline-block text-xs text-muted-foreground bg-secondary px-3 py-1 rounded-full mb-3">{t("Geplant · noch nicht verfügbar")}</span>
+          <h3 className="font-semibold mb-3">{t("Unser Ziel: Zero-Knowledge CRM")}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">{t("Ergebnisse Ende-zu-Ende-verschlüsselt vom Agenten an die Firma senden — per Relay oder P2P, ohne lesbare Kundendaten beim Vermittler. Accounts und diese verschlüsselte Weitergabe sind noch nicht umgesetzt.")}</p>
+        </div>
+      </div>
+    </div>
+  </section>;
 }
 
 function LogosStrip() {
