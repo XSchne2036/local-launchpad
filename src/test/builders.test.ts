@@ -15,6 +15,11 @@ describe("website language follows the lead's country", () => {
     expect(new URL(mrerminBuildUrl({ ...base, region: "AT" }, "en")).searchParams.get("prompt")).toContain("Website auf Deutsch");
     expect(new URL(mrerminBuildUrl({ ...base, region: "ZW" }, "de")).searchParams.get("prompt")).toContain("in English");
     expect(new URL(mrerminBuildUrl({ ...base, region: "ID" }, "de")).searchParams.get("prompt")).toContain("in Indonesian");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "ES" }, "de")).searchParams.get("prompt")).toContain("in Spanish");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "DK" }, "de")).searchParams.get("prompt")).toContain("in Danish");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "MZ" }, "de")).searchParams.get("prompt")).toContain("in Portuguese");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "MA" }, "de")).searchParams.get("prompt")).toContain("in French");
+    expect(new URL(mrerminBuildUrl({ ...base, region: "TZ" }, "de")).searchParams.get("prompt")).toContain("in English");
   });
 });
 

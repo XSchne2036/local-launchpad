@@ -28,6 +28,19 @@ export const COUNTRIES: Country[] = [
   { code: "ZW", dial: "263", name: "Simbabwe", trunk: "0", flag: "🇿🇼" },
   { code: "PH", dial: "63", name: "Philippinen", trunk: "0", flag: "🇵🇭" },
   { code: "ID", dial: "62", name: "Indonesien", trunk: "0", flag: "🇮🇩" },
+  { code: "TZ", dial: "255", name: "Tansania", trunk: "0", flag: "🇹🇿" },
+  { code: "MA", dial: "212", name: "Marokko", trunk: "0", flag: "🇲🇦" },
+  { code: "UG", dial: "256", name: "Uganda", trunk: "0", flag: "🇺🇬" },
+  { code: "BW", dial: "267", name: "Botswana", trunk: "", flag: "🇧🇼" },
+  { code: "MZ", dial: "258", name: "Mosambik", trunk: "", flag: "🇲🇿" },
+  { code: "SC", dial: "248", name: "Seychellen", trunk: "", flag: "🇸🇨" },
+  { code: "MG", dial: "261", name: "Madagaskar", trunk: "0", flag: "🇲🇬" },
+  { code: "SO", dial: "252", name: "Somalia", trunk: "0", flag: "🇸🇴" },
+  { code: "ES", dial: "34", name: "Spanien", trunk: "", flag: "🇪🇸" },
+  { code: "DK", dial: "45", name: "Dänemark", trunk: "", flag: "🇩🇰" },
+  { code: "MW", dial: "265", name: "Malawi", trunk: "0", flag: "🇲🇼" },
+  { code: "LS", dial: "266", name: "Lesotho", trunk: "", flag: "🇱🇸" },
+  { code: "SZ", dial: "268", name: "Eswatini", trunk: "", flag: "🇸🇿" },
 ];
 
 export const findCountry = (code: string | null | undefined) =>

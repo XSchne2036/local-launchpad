@@ -40,6 +40,9 @@ const INVITATION = {
   nl: "Hallo {n}, hier is de link voor ons videogesprek. Ik ga eerst de ruimte in. We kunnen het voorbeeld samen op uw apparaat bekijken:",
   id: "Halo {n}, berikut tautan panggilan video kita. Saya akan masuk terlebih dahulu. Kita bisa melihat pratinjau bersama di perangkat Anda:",
   it: "Buongiorno {n}, ecco il link alla nostra videochiamata. Entrerò per primo. Potremo guardare l'anteprima insieme sul suo dispositivo:",
+  es: "Hola {n}, aquí tienes el enlace para nuestra videollamada. Entraré primero. Podemos ver la vista previa juntos en tu dispositivo:",
+  da: "Hej {n}, her er linket til vores videoopkald. Jeg går ind først. Vi kan se forhåndsvisningen sammen på din enhed:",
+  pt: "Olá {n}, aqui está o link para a nossa videochamada. Eu entrarei primeiro. Podemos ver a prévia juntos no seu dispositivo:",
 } as const;
 
 export function meetingInvitation(lead: Lead, meetUrl: string, previewUrl: string | null): string {
@@ -54,6 +57,9 @@ const TEXT = {
   nl: { hi: "Hallo {n}, zoals besproken hier de gratis live preview van uw nieuwe website. Open hem gewoon tijdens ons gesprek:", meet: "Ons videogesprek:" },
   id: { hi: "Halo {n}, ini pratinjau gratis website baru Anda. Silakan buka sambil kita berbicara:", meet: "Panggilan video kita:" },
   it: { hi: "Buongiorno {n}, come d'accordo ecco l'anteprima gratuita del suo nuovo sito. La apra pure durante la chiamata:", meet: "La nostra videochiamata:" },
+  es: { hi: "Hola {n}, como acordamos, aquí tienes la vista previa gratuita de tu nueva web. Ábrela mientras hablamos:", meet: "Nuestra videollamada:" },
+  da: { hi: "Hej {n}, som aftalt er her den gratis forhåndsvisning af din nye hjemmeside. Åbn den gerne mens vi taler:", meet: "Vores videoopkald:" },
+  pt: { hi: "Olá {n}, como combinado, aqui está a prévia gratuita do seu novo site. Basta abrir enquanto conversamos:", meet: "A nossa videochamada:" },
 } as const;
 
 /** WhatsApp text in the lead's local language with the preview link and optional meeting link. */
