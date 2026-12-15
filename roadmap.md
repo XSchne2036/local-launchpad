@@ -24,3 +24,10 @@
 
 - [x] Entwurfskennzeichnung entfernen und Rechtstexte konkretisieren; Deutsch/Englisch im Browser prüfen.
 - [ ] USt-ID im Impressum ergänzen, falls zugeteilt — wartet auf bestätigte öffentliche USt-ID des Betreibers; persönliche Steuer-ID/Steuernummer nicht veröffentlichen.
+
+- [x] Einsprechen nach dem Anruf: KI schlägt Ergebnis, Notiz und Rückruftermin vor, fragt nach, Übernahme nach Prüfung.
+- [x] Verschlüsselte Sicherung mit Passwort und „Tagesergebnis teilen“ im Menü.
+- [x] Startseite: Vertrauens-Hinweise; Datenschutzerklärung um Einsprechen und verschlüsselte Sicherung ergänzt.
+- [ ] Einsprechen auf dem echten Agenten-Handy testen (Mikrofon-Freigabe, iPhone) — wartet auf Veröffentlichung.
+- [ ] Android-Paket über PWABuilder erstellen — wartet auf Veröffentlichung und das Play-Console-Konto des Betreibers.
+- [ ] Verschlüsselte Weitergabe von Account zu Account (Relay/P2P) — wartet auf Entscheidung zu Accounts ohne Lovable Cloud.

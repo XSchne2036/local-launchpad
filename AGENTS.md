@@ -11,11 +11,11 @@
 - Preserve legacy JSON files in `backend/data`; migrate leads only on an explicit local sync or import. Why: migration must not destroy old records or cause network requests on hydration.
 - Keep browser search timing in search-cooldown.ts and use-search-cooldown.ts; all search triggers reserve the shared deadline, but browser timing never replaces server authentication or durable billing quotas. Why: consistent tab/reload behavior must not be mistaken for global abuse protection.
 - Reserve every Places HTTP attempt, including pagination and failed requests, through search-quota.server.ts before fetch; share its rolling hourly cap within the running instance in both local and deployed modes, preserve partial results, and never claim persistence or guaranteed free usage. Why: count actual upstream attempts without adding a mandatory database.
-- Unit tests use vitest.config.ts without the application bundler plugins. Why: server-function handler tests must run against source logic rather than transformed RPC stubs.
+- Unit tests: vitest.config.ts without app bundler plugins. Why: test source logic, not RPC stubs.
 - Browser storage access goes through safe-local-storage.ts after hydration; its shared temporary fallback must report non-persistence, and lead/script rendering uses local error boundaries. Why: iframe storage denial must not crash the cockpit or hide the need to export a backup.
 - Use @lovable.dev/vite-tanstack-config with automatic deployment bundling and the custom server entry; preserve local environment loading and React deduplication. Why: published server dependencies must be bundled while laptop development remains hosting-independent.
 - Keep interface translations in the shared language context and bundled dictionary; hydrate language preference through safe-local-storage, and pass the selected locale to outgoing builder/email links without translating stored lead or call data. Why: language switching must work offline without hydration mismatches or altering customer records.
-- AI call pitches: prompt/parse logic in `src/lib/pitch.ts`, gateway call only in `pitch.server.ts` behind `pitch.functions.ts`, triggered by explicit click; the result is stored on the lead's CallState (`aiPitch`) and the static script stays the fallback. Why: zero wait during calls, offline-safe, no automatic spending.
+- AI (pitch.*, debrief.*): logic in `<name>.ts`, gateway only in `.server.ts` behind `.functions.ts`, on explicit click; pitch stored as `aiPitch`, voice debrief saved only after review; static script stays the fallback. Why: offline-safe, no automatic spending.
 - Campaign: safe-local-storage, no database.
 - Calls: taps append `callLog`; union on merge; outcomes never count.
 - Termin-Magnet ordering: pure, tested `call-queue.ts`. Why: callbacks without popups.
@@ -28,3 +28,4 @@
 
 - Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:.
 - Offline: only pwa.ts registers /sw.js; never in previews.
+- Encrypted backup: secure-backup.ts, WebCrypto on device only. Why: no readable data in transit.

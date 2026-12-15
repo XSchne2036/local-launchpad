@@ -4,7 +4,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink, Menu, Heart, PhoneOff, SkipForward, ChevronUp } from "lucide-react";
+import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink, Menu, Heart, PhoneOff, SkipForward, ChevronUp, Lock, Share2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { SwipeCard, type SwipeCardHandle } from "@/components/swipe-card";
@@ -21,6 +21,10 @@ import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooz
 import { dialerQueue, nextDialerLead } from "@/lib/dialer";
 import { leadsCsv } from "@/lib/export-csv";
 import { CockpitErrorBoundary } from "@/components/cockpit-error-boundary";
+import { VoiceDebrief } from "@/components/voice-debrief";
+import { applyDebrief } from "@/lib/debrief";
+import { dailyReport, dailyReportText } from "@/lib/daily-report";
+import { MIN_PASSPHRASE, decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/secure-backup";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
 import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText, loadLeadMeeting, createLeadMeeting, meetingInvitation } from "@/lib/walkthrough";
@@ -251,10 +255,38 @@ function CallCenter() {
   const importFile = async (file: File) => {
     try {
       if (file.size > 20000000) throw new Error(t("Datei zu groß (maximal 20 MB)."));
-      const next = importWorkspaceFile(workspaceRef.current, JSON.parse(await file.text()));
+      let parsed: unknown = JSON.parse(await file.text());
+      if (isEncryptedBackup(parsed)) {
+        const passphrase = prompt(t("Passwort der verschlüsselten Sicherung eingeben:"));
+        if (!passphrase) return;
+        parsed = await decryptBackup(parsed, passphrase);
+      }
+      const next = importWorkspaceFile(workspaceRef.current, parsed);
       persist(next);
       setMsg({ text: t("{0} Leads nach Import verfügbar. Lokale Änderungen bleiben erhalten.", [next.leads.length]), ok: true });
-    } catch (error) { setMsg({ text: error instanceof Error ? error.message : t("Import nicht ausgeführt."), ok: false }); }
+    } catch (error) { const failure = { text: error instanceof Error ? error.message : t("Import nicht ausgeführt."), ok: false }; setMsg(failure); setMenuMsg(failure); }
+  };
+  const [menuMsg, setMenuMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const exportEncrypted = async () => {
+    const passphrase = prompt(t("Passwort für die Sicherung wählen (mindestens 8 Zeichen). Ohne dieses Passwort lässt sich die Datei nicht mehr öffnen."));
+    if (passphrase === null) return;
+    if (passphrase.length < MIN_PASSPHRASE) { setMenuMsg({ text: "Das Passwort braucht mindestens 8 Zeichen.", ok: false }); return; }
+    try {
+      downloadFile(JSON.stringify(await encryptBackup(workspaceRef.current, passphrase)), "locallift-sicherung-verschluesselt.json");
+      setMenuMsg({ text: "Verschlüsselte Sicherung heruntergeladen. Das Passwort auf einem anderen Weg weitergeben als die Datei.", ok: true });
+    } catch { setMenuMsg({ text: "Verschlüsselung auf diesem Gerät nicht verfügbar.", ok: false }); }
+  };
+  const shareDay = async () => {
+    const today = new Date();
+    const text = dailyReportText(dailyReport(leads, state, today), new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-DE").format(today), t);
+    try {
+      if (typeof navigator.share === "function") { await navigator.share({ text }); setMenuMsg(null); return; }
+      await navigator.clipboard.writeText(text);
+      setMenuMsg({ text: "Tagesergebnis kopiert. Jetzt in WhatsApp oder E-Mail einfügen.", ok: true });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setMenuMsg({ text: "Teilen nicht verfügbar. Bitte den Excel-Export verwenden.", ok: false });
+    }
   };
 
   const urgencyOf = (l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now);
@@ -332,12 +364,16 @@ function CallCenter() {
         <div className="mt-3 flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
+          <Button variant="outline" onClick={() => void exportEncrypted()}><Lock /> {t("Verschlüsselte Sicherung")}</Button>
+          <Button variant="outline" onClick={() => void shareDay()}><Share2 /> {t("Tagesergebnis teilen")}</Button>
           <Button variant="outline" onClick={() => downloadCsv(leadsCsv(leads, state, (s) => t(s)))}><Download /> {t("Excel-Export")}</Button>
           <Button variant="outline" onClick={() => importInput.current?.click()}><Download /> {t("Daten importieren")}</Button>
           <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label={t("Sicherung importieren")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
           <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> {t("Lead anlegen")}</Button>
           <span className="text-xs text-muted-foreground">{leads.filter((l) => DEMO.some((d) => d.id === l.id)).length} {t("Beispieldaten ·")} {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} {t("gespeicherte Leads")}</span>
         </div>
+        {menuMsg && <p role={menuMsg.ok ? "status" : "alert"} className={`text-sm ${menuMsg.ok ? "text-primary" : "text-destructive"}`}>{t(menuMsg.text)}</p>}
+        <p className="text-xs text-muted-foreground">{t("Die verschlüsselte Sicherung wird auf diesem Gerät mit Ihrem Passwort verschlüsselt. Das Tagesergebnis ist lesbarer Text – nur an berechtigte Personen senden.")}</p>
         {manual && <form onSubmit={(e) => { e.preventDefault(); addManual(e.currentTarget); }} className="space-y-3 border-y border-border py-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <input key={key} name={key} aria-label={label} placeholder={label} required={key === "name"} type={key === "email" ? "email" : "text"} className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm" />)}
@@ -533,12 +569,16 @@ function downloadCsv(csv: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function downloadJson(workspace: Workspace) {
+function downloadFile(content: string, name: string) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json" }));
-  a.download = "locallift-sicherung.json";
+  a.href = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function downloadJson(workspace: Workspace) {
+  downloadFile(JSON.stringify(workspace, null, 2), "locallift-sicherung.json");
 }
 
 function downloadVcard(l: Lead) {
@@ -928,6 +968,7 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
         <Button variant="ghost" className={`${round} border-sky-500 text-sky-500`} aria-label={t("Rückruf planen")} onClick={() => card.current?.fling("down")}><CalendarClock className="size-6" /></Button>
         <Button variant="ghost" className={`${round} border-emerald-500 text-emerald-500`} aria-label={t("Interesse / Demo")} onClick={() => card.current?.fling("right")}><Heart className="size-6" /></Button>
       </div>
+      <CockpitErrorBoundary><VoiceDebrief key={lead.id} leadName={lead.name} onApply={(d) => { onUpdate(lead.id, applyDebrief(st, d)); onOutcome(d.status, d.callbackAt); }} /></CockpitErrorBoundary>
       <p className="text-center text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Automatisches Wählen nach dem Wischen stellen Sie im Menü ein.")}</p>
       <Drawer open={more} onOpenChange={setMore} shouldScaleBackground={false}>
         <DrawerContent className="max-h-[92dvh]">

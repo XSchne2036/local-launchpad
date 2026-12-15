@@ -121,6 +121,11 @@ function Hero() {
             {t("Beispielleads ansehen")}</Link></Button>
         </div>
 
+        <ul aria-label={t("Darauf können Sie sich verlassen")} className="mt-8 flex flex-wrap justify-center gap-2 text-xs text-muted-foreground">
+          {([[Lock, "Kundendaten lokal auf Ihrem Gerät"], [Zap, "Funktioniert offline"], [ShieldCheck, "Keine Kontopflicht"], [Check, "Sicherung mit Passwort verschlüsselbar"]] as const).map(([Icon, label]) => <li key={label} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/40 px-3 py-1.5 backdrop-blur"><Icon className="size-3.5 text-accent" />{t(label)}</li>)}
+        </ul>
+        <p className="mt-4 text-xs text-muted-foreground"><Link to="/datenschutz" className="underline underline-offset-4">{t("Datenschutzerklärung")}</Link> · <Link to="/impressum" className="underline underline-offset-4">{t("Impressum")}</Link></p>
+
         <div className="mt-20 relative">
           <div className="absolute inset-0 bg-gradient-primary opacity-20 blur-3xl rounded-full" />
           <DashboardMock />
@@ -174,7 +179,7 @@ function Privacy() {
   const items = [
     { icon: Lock, title: t("Lokal statt zentral"), text: t("Leads und Gesprächsnotizen werden im Browser auf Ihrem Gerät gespeichert, nicht in einer zentralen CRM-Datenbank. Sichern Sie sie regelmäßig per Export.") },
     { icon: Zap, title: t("Weiterarbeiten ohne Internet"), text: t("Nach Installation und erstem Online-Öffnen der veröffentlichten App bleiben gespeicherte Leads, Dialer, Notizen und Rückrufe offline verfügbar. Telefonate brauchen Telefonnetz; WhatsApp braucht Internet.") },
-    { icon: ShieldCheck, title: t("Sie entscheiden über die Weitergabe"), text: t("Exportieren und teilen Sie Sicherungen selbst. Aktuelle JSON-Exporte sind nicht verschlüsselt: Geben Sie sie nur an berechtigte Personen über einen sicheren Weg weiter.") },
+    { icon: ShieldCheck, title: t("Sie entscheiden über die Weitergabe"), text: t("Exportieren und teilen Sie Sicherungen selbst. Die verschlüsselte Sicherung wird auf Ihrem Gerät mit Ihrem Passwort geschützt; einfache Exporte und das Tagesergebnis bleiben lesbar. Geben Sie sie nur an berechtigte Personen weiter.") },
   ];
   return <section id="privacy" className="px-6 py-24 border-y border-border bg-card/20">
     <div className="max-w-6xl mx-auto">
