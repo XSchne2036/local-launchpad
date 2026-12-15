@@ -1,6 +1,6 @@
 # Project rules
 
-- Phone numbers: normalise in `src/lib/phone.ts`, libphonenumber first, its table as fallback. Why: identical links everywhere.
+- Phone: normalise in `src/lib/phone.ts`, libphonenumber first, table fallback. Why: identical links.
 - `/admin` hydrates its local workspace without network requests; explicit actions alone call same-origin server functions, and failed searches remain jobs, not generated leads. Why: offline operation must preserve data without fabricating Google results.
 - Keep the workspace schema, persistence, pending call edits, and search queue in `src/lib/local-workspace.ts`; synchronize only acknowledged edits. Why: one tested boundary prevents offline data loss and remote overwrites.
 - Lead edits/deletions and per-lead customer responses/callback times stay local; merge remote rows through override/tombstone lists and preserve local call fields. Why: manual reads must not undo local edits or resurrect deleted entries.
@@ -27,4 +27,4 @@
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
 - Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:.
-- Offline: vite-plugin-pwa; only pwa.ts registers /sw.js, never in previews.
+- Offline: only pwa.ts registers /sw.js; never in previews.
