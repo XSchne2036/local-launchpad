@@ -12,6 +12,10 @@ describe("mobile dialer", () => {
     }, now);
     expect(queue.map((l) => l.id)).toEqual(["d", "c"]);
   });
+  it("never presents a contact again once it is marked as rejected, even with a due callback", () => {
+    const queue = dialerQueue(leads, { a: { status: "rejected", note: "" }, c: { status: "rejected", note: "", callbackAt: "2026-12-12T10:10:00Z" } }, now, ["a"]);
+    expect(queue.map((l) => l.id)).toEqual(["b", "d"]);
+  });
   it("parks skipped leads at the end without deleting them", () => {
     expect(dialerQueue(leads, {}, now, ["a"]).map((l) => l.id)).toEqual(["b", "c", "d", "a"]);
   });

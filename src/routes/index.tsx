@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   MapPin, Sparkles, Globe, ShieldCheck, Rocket, Languages,
   Bot, LineChart, Lock, ArrowRight, Check, Star, Zap,
+  Building2, Scale, PhoneOff, MessageCircleQuestion, Mail,
 } from "lucide-react";
 
 const scrollTo = (id: string) => (e: React.MouseEvent) => {
@@ -55,8 +56,10 @@ function Landing() {
       <LogosStrip />
       <HowItWorks />
       <Features />
+      <Compliance />
       <Multilingual />
       <Pricing />
+      <Operator />
       <CTA />
       <Footer />
     </div>
@@ -261,7 +264,7 @@ function Features() {
   const { t } = useI18n();
   const features = [
     { icon: Bot, title: t("KI-Content"), text: t("Hero, About, Leistungen & SEO-Texte automatisch generiert.") },
-    { icon: Globe, title: t("Eigene Subdomain"), text: t("Jede Seite läuft auf firma.locallift.io oder Custom Domain.") },
+    { icon: Globe, title: t("Website mit MrErmin"), text: t("Die Website für Ihren Kunden entsteht im MrErmin-Builder auf mrermin.de.") },
     { icon: Lock, title: "Lead Lock", text: t("Eingehende Anfragen werden bis zum Claim sicher gespeichert.") },
     { icon: LineChart, title: "Admin Dashboard", text: t("Alle Sites, Claims, Leads & Conversions auf einen Blick.") },
     { icon: Zap, title: t("Blitzschnell"), text: t("Statische Generierung, Edge-Deployment, < 1s Ladezeit.") },
@@ -355,12 +358,57 @@ function Pricing() {
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
-            <a href={`mailto:hello@locallift.io?subject=${encodeURIComponent(t("Pro freischalten"))}`} className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">{t("Pro freischalten")}</a>
+            <a href={`mailto:info@mrermin.de?subject=${encodeURIComponent(t("Pro freischalten"))}`} className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">{t("Pro freischalten")}</a>
           </div>
         </div>
       </div>
     </section>
   );
+}
+
+function Compliance() {
+  const { t } = useI18n();
+  const items = [
+    { icon: Building2, title: t("Nur Geschäftskunden"), text: t("Die Suche liefert öffentliche Unternehmenseinträge von Google Maps. Werbeanrufe bei Verbrauchern sind in Deutschland ohne vorherige ausdrückliche Einwilligung unzulässig (§ 7 Abs. 2 Nr. 1 UWG).") },
+    { icon: Scale, title: t("Mutmaßliche Einwilligung prüfen"), text: t("Auch bei Unternehmen braucht ein Werbeanruf in Deutschland zumindest eine mutmaßliche Einwilligung. Ob Ihr Angebot einen ausreichenden sachlichen Bezug zum Betrieb hat, hängt vom Einzelfall ab; ein Google-Eintrag allein genügt dafür nicht. LocalLift prüft das nicht für Sie.") },
+    { icon: PhoneOff, title: t("Absagen bleiben Absagen"), text: t("Markieren Sie einen Kontakt als „Absage“, legt der Power-Dialer ihn nicht mehr vor. Der Vermerk bleibt in Ihrer Liste sichtbar, damit Sie ihn nicht versehentlich erneut anrufen.") },
+    { icon: MessageCircleQuestion, title: t("Offen sagen, woher die Nummer stammt"), text: t("Fragt ein Angerufener nach der Quelle, enthält der Gesprächsleitfaden eine ehrliche Antwort für gesuchte Leads: aus dem öffentlichen Unternehmenseintrag bei Google Maps.") },
+  ];
+  return <section id="compliance" className="px-6 py-24">
+    <div className="max-w-6xl mx-auto">
+      <div className="max-w-3xl mb-10">
+        <div className="flex items-center gap-2 text-accent text-sm mb-4"><Scale className="size-5" />{t("Verantwortungsvolle Akquise")}</div>
+        <h2 className="text-3xl md:text-5xl font-bold mb-5">{t("Fair anrufen. Sauber dokumentieren.")}</h2>
+        <p className="text-lg text-muted-foreground">{t("LocalLift ist für den Kontakt zu Unternehmen gebaut, nicht für Anrufe bei Privatpersonen. Die folgenden Punkte beziehen sich auf Deutschland; in anderen Ländern gelten eigene Regeln.")}</p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-5">
+        {items.map((item) => <article key={item.title} className="rounded-2xl border border-border bg-card/40 p-6">
+          <item.icon className="size-7 text-accent mb-4" />
+          <h3 className="font-semibold text-lg mb-3">{item.title}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">{item.text}</p>
+        </article>)}
+      </div>
+      <p className="mt-6 text-sm text-muted-foreground">{t("Keine Rechtsberatung. LocalLift erteilt keine Erlaubnis für Werbeanrufe; die Verantwortung für jeden Anruf liegt bei Ihnen.")} <Link to="/impressum" className="underline underline-offset-4">{t("Impressum")}</Link></p>
+    </div>
+  </section>;
+}
+
+function Operator() {
+  const { t } = useI18n();
+  return <section id="operator" className="px-6 pb-8">
+    <div className="max-w-5xl mx-auto rounded-2xl border border-border bg-card/40 p-8 grid md:grid-cols-[minmax(0,1fr)_auto] gap-8 items-start">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 text-accent text-sm mb-4"><ShieldCheck className="size-5" />{t("Betreiber")}</div>
+        <h2 className="text-2xl md:text-3xl font-bold mb-4">{t("Wer hinter LocalLift steht")}</h2>
+        <p className="text-muted-foreground leading-relaxed">{t("LocalLift wird von Björn Böttjer in Albbruck (Baden-Württemberg, Deutschland) betrieben: ein Kleinunternehmer mit Namen und Anschrift, keine anonyme Plattform.")}</p>
+      </div>
+      <div className="text-sm space-y-3">
+        <address className="not-italic text-muted-foreground"><span className="font-medium text-foreground">Björn Böttjer</span><br />Alte Landstr. 7<br />79774 Albbruck<br />{t("Deutschland")}</address>
+        <a href="mailto:info@mrermin.de" className="inline-flex items-center gap-2 text-primary underline underline-offset-4"><Mail className="size-4" />info@mrermin.de</a>
+        <p className="text-muted-foreground"><Link to="/impressum" className="underline underline-offset-4">{t("Impressum")}</Link> · <Link to="/datenschutz" className="underline underline-offset-4">{t("Datenschutzerklärung")}</Link></p>
+      </div>
+    </div>
+  </section>;
 }
 
 function CTA() {
@@ -390,17 +438,17 @@ function Footer() {
   return (
     <footer className="py-12 px-6 border-t border-border">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="size-6 rounded-md bg-gradient-primary grid place-items-center">
             <MapPin className="size-3 text-primary-foreground" />
           </span>
           <span className="font-display font-bold text-foreground">LocalLift</span>
           <span>© 2026</span>
+          <span>· {t("Betrieben von Björn Böttjer, Albbruck (Deutschland)")}</span>
         </div>
         <div className="flex gap-6">
           <Link to="/impressum" className="hover:text-foreground transition">{t("Impressum")}</Link>
           <Link to="/datenschutz" className="hover:text-foreground transition">{t("Datenschutz")}</Link>
-          <a href="/agb" className="hover:text-foreground transition">{t("AGB")}</a>
         </div>
       </div>
     </footer>

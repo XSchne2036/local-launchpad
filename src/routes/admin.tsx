@@ -71,6 +71,8 @@ const OBJECTIONS: { q: string; a: string }[] = [
   { q: "Keine Zeit", a: "Genau deshalb haben wir sie schon gebaut. Sie müssen sie nur ansehen – ich schicke Ihnen den Link per WhatsApp, dauert 10 Sekunden." },
   { q: "Genug Aufträge", a: "Super! Dann hilft die Seite, Anfragen zu sortieren – mit Öffnungszeiten und Kontaktformular rufen weniger Leute mit Standardfragen an." },
 ];
+/** Always offered, also beside an AI pitch: an honest answer about the data source and the opt-out. */
+const SOURCE_OBJECTION = { q: "Woher haben Sie meine Nummer?", a: "Aus Ihrem öffentlichen Unternehmenseintrag bei Google Maps. Wenn Sie keine weiteren Anrufe wünschen, vermerke ich das sofort und rufe Sie nicht mehr an." };
 
 function CallCenter() {
   const { t, locale } = useI18n();
@@ -635,7 +637,7 @@ function formatCallTime(iso: string, locale: "de" | "en") {
 function pitchFor(lead: Lead, st: CallState, tr: (s: string, v?: readonly unknown[]) => string) {
   const ai = st.aiPitch;
   const standard = tr("Guten Tag, spreche ich mit dem Inhaber von {0}? Mein Name ist … von LocalLift. {1}aber Kunden in {2} finden Sie online ohne eigene Website kaum. Wir haben Ihnen deshalb kostenlos eine Vorschau-Webseite erstellt. Darf ich Ihnen den Link kurz per WhatsApp schicken?", [lead.name, lead.rating ? tr("Sie haben auf Google tolle {0} Sterne aus {1} Bewertungen, ", [lead.rating, lead.rating_count]) : "", lead.city]);
-  return { pitch: ai?.opener ?? standard, objections: ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: tr(o.q), a: tr(o.a) })) };
+  return { pitch: ai?.opener ?? standard, objections: [...(ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: tr(o.q), a: tr(o.a) }))), { q: tr(SOURCE_OBJECTION.q), a: tr(SOURCE_OBJECTION.a) }] };
 }
 
 function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void; compact?: boolean }) {
