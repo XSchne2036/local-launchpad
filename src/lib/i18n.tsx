@@ -43,16 +43,18 @@ export const useI18n = () => useContext(LanguageContext);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [locale, updateLocale] = useState<Locale>(DEFAULT_LOCALE);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isLoading = useRouterState({ select: (s) => s.isLoading });
   useEffect(() => { updateLocale(resolveLocale(getSafeLocalStorage().getItem(LOCALE_KEY))); }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
-    const title = pathname === "/admin" ? "Akquise-Cockpit — LocalLift" : "LocalLift — Privacy-First CRM für Ihre Akquise";
-    const description = pathname === "/admin" ? "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." : "Offline-First CRM mit lokal gespeicherten Leads, Power-Dialer und Gesprächsnotizen. Ihre Kundendaten bleiben unter Ihrer Kontrolle.";
+    const legalTitle = pathname === "/impressum" ? "Impressum" : pathname === "/datenschutz" ? "Datenschutzerklärung" : null;
+    const title = legalTitle ? `${translate(locale, legalTitle)} — LocalLift` : pathname === "/admin" ? "Akquise-Cockpit — LocalLift" : "LocalLift — Privacy-First CRM für Ihre Akquise";
+    const description = pathname === "/impressum" ? "Informationen zu Betreiber und Kontakt von LocalLift." : pathname === "/datenschutz" ? "Informationen zu lokalen Daten, Hosting und externen Diensten von LocalLift." : pathname === "/admin" ? "Cockpit für Callcenter-Akquise: Leads ohne Website anrufen, per WhatsApp anschreiben und Webseiten bauen." : "Offline-First CRM mit lokal gespeicherten Leads, Power-Dialer und Gesprächsnotizen. Ihre Kundendaten bleiben unter Ihrer Kontrolle.";
     document.title = translate(locale, title);
     for (const [selector, value] of [["meta[name='description']", description], ["meta[property='og:title']", title], ["meta[property='og:description']", description], ["meta[name='twitter:title']", title], ["meta[name='twitter:description']", description]]) {
       if (selector && value) document.querySelector(selector)?.setAttribute("content", translate(locale, value));
     }
-  }, [locale, pathname]);
+  }, [locale, pathname, isLoading]);
   const setLocale = (next: Locale) => { updateLocale(next); getSafeLocalStorage().setItem(LOCALE_KEY, next); };
   return <LanguageContext.Provider value={{ locale, setLocale, t: (text, values) => translate(locale, text, values) }}>{children}</LanguageContext.Provider>;
 }

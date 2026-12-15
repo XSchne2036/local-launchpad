@@ -393,8 +393,8 @@ function Footer() {
           <span>© 2026</span>
         </div>
         <div className="flex gap-6">
-          <a href="/impressum" className="hover:text-foreground transition">{t("Impressum")}</a>
-          <a href="/datenschutz" className="hover:text-foreground transition">{t("Datenschutz")}</a>
+          <Link to="/impressum" className="hover:text-foreground transition">{t("Impressum")}</Link>
+          <Link to="/datenschutz" className="hover:text-foreground transition">{t("Datenschutz")}</Link>
           <a href="/agb" className="hover:text-foreground transition">{t("AGB")}</a>
         </div>
       </div>

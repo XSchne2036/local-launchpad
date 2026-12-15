@@ -15,3 +15,9 @@
 
 - [x] Startseite: Privacy-First, transparente Grenzen und Zero-Knowledge als geplantes Ziel.
 - [x] PWABuilder: Kategorien, Sprache und echte datensichere Screenshots ergänzt; Manifest und Bilder lokal geprüft.
+
+- [x] Rechtliche Seiten: Impressum und Datenschutz in Deutsch/Englisch erstellen und prüfen.
+- [x] Betreiber Björn Böttjer (Kleinunternehmer) eintragen.
+- [ ] Rechtsseiten freigeben — wartet auf rechtliche/Anbieterprüfung und gegebenenfalls weitere Pflichtangaben.
+- [x] Geschäftsanschrift in Albbruck eintragen.
+- [x] info@mrermin.de als Kontakt für allgemeine und Datenschutzanfragen eintragen.
