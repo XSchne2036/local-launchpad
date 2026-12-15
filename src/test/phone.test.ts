@@ -60,3 +60,28 @@ describe("phoneKind", () => {
     expect(whatsappAppUrl("0971234567", "ZM")).toBe("whatsapp://send?phone=260971234567");
   });
 });
+
+import { COUNTRIES } from "@/lib/phone";
+import { getCountries, getCountryCallingCode } from "libphonenumber-js/max";
+describe("weltweite Länderliste", () => {
+  it("enthält jedes Land genau einmal mit der offiziellen Vorwahl", () => {
+    const codes = COUNTRIES.map((c) => c.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const code of getCountries()) {
+      const c = COUNTRIES.find((x) => x.code === code);
+      expect(c, code).toBeDefined();
+      expect(c?.dial, code).toBe(getCountryCallingCode(code));
+    }
+    expect(COUNTRIES[0]?.code).toBe("DE");
+  });
+  it("normalisiert nationale Nummern in neuen Ländern", () => {
+    expect(normalizePhone("06 12 34 56 78", "FR")).toBe("+33612345678");
+    expect(normalizePhone("(11) 91234-5678", "BR")).toBe("+5511912345678");
+    expect(normalizePhone("8 (912) 345-67-89", "RU")).toBe("+79123456789");
+    expect(normalizePhone("090-1234-5678", "JP")).toBe("+819012345678");
+    expect(normalizePhone("06 1234 5678", "IT")).toBe("+390612345678");
+    expect(normalizePhone("050 123 4567", "AE")).toBe("+971501234567");
+    expect(kind("0612345678", "FR")).toBe("mobile");
+    expect(kind("0612345678", "IT")).toBe("landline");
+  });
+});

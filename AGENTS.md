@@ -1,6 +1,6 @@
 # Project rules
 
-- Phone numbers are normalised per search country using the single table in `src/lib/phone.ts` (leading 0 -> country code, wa.me digits only). Why: the TypeScript search service and cockpit must produce identical links.
+- Phone numbers are normalised per search country in `src/lib/phone.ts`: libphonenumber first, its single table as fallback. Why: search and cockpit must produce identical links.
 - `/admin` hydrates its local workspace without network requests; explicit actions alone call same-origin server functions, and failed searches remain jobs, not generated leads. Why: offline operation must preserve data without fabricating Google results.
 - Keep the workspace schema, persistence, pending call edits, and search queue in `src/lib/local-workspace.ts`; synchronize only acknowledged edits. Why: one tested boundary prevents offline data loss and remote overwrites.
 - Lead edits/deletions and per-lead customer responses/callback times stay local; merge remote rows through override/tombstone lists and preserve local call fields. Why: manual reads must not undo local edits or resurrect deleted entries.

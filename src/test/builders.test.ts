@@ -35,3 +35,17 @@ describe("multilingual countries use the city's language", () => {
   });
 });
 
+
+import { siteLanguage as worldLanguage } from "@/lib/builders";
+import { describe as d2, expect as e2, it as i2 } from "vitest";
+d2("Website-Sprache weltweit", () => {
+  i2("folgt der Landessprache und fällt sonst auf Englisch zurück", () => {
+    e2(worldLanguage("MX")).toBe("es");
+    e2(worldLanguage("FR")).toBe("fr");
+    e2(worldLanguage("BR")).toBe("pt");
+    e2(worldLanguage("IT")).toBe("it");
+    e2(worldLanguage("NL")).toBe("nl");
+    e2(worldLanguage("JP")).toBe("en");
+    e2(worldLanguage("ZM")).toBe("en");
+  });
+});

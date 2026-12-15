@@ -46,6 +46,15 @@ const SITE_LANGUAGE: Record<string, SiteLang> = {
   DE: "de", AT: "de", CH: "de", LI: "de", LU: "fr", BE: "nl", ID: "id",
   ES: "es", DK: "da", MZ: "pt", MA: "fr", MG: "fr",
 };
+const LANGUAGE_GROUPS: [SiteLang, string][] = [
+  ["es", "MX AR CO CL PE VE EC GT CU BO DO HN PY SV NI CR PA UY PR GQ"],
+  ["fr", "FR MC SN CI ML BF NE TG BJ CM GA CG CD GN TD CF DJ KM HT TN DZ MR BI RE GP MQ GF YT NC PF PM BL MF WF"],
+  ["pt", "PT BR AO CV GW ST TL"],
+  ["it", "IT SM VA"],
+  ["nl", "NL SR AW CW SX BQ"],
+  ["da", "FO GL"],
+];
+for (const [lang, codes] of LANGUAGE_GROUPS) for (const code of codes.split(" ")) SITE_LANGUAGE[code] = lang;
 // Multilingual countries: the language of the lead's city/region.
 const BE_FR = /bruxelles|brussel|li[eè]ge|luik|charleroi|namur|namen|mons|bergen|tournai|doornik|wavre|waver|arlon|aarlen|verviers|nivelles|louvain-la-neuve|la louvi[eè]re|mouscron|seraing|ottignies|waterloo|braine|spa|dinant|bastogne|marche-en-famenne|huy|ath|soignies|binche|gembloux|wallon|hainaut|luxembourg/i;
 const CH_FR = /gen[eè]v|genf|lausanne|fribourg|freiburg im [üu]echtland|neuch[aâ]tel|sion|sitten|yverdon|montreux|vevey|nyon|morges|renens|bulle|la chaux-de-fonds|delémont|delemont|martigny|monthey|sierre|vaud|valais|jura/i;
