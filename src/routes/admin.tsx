@@ -92,7 +92,6 @@ function CallCenter() {
   const setView = (value: string) => void navigate({ search: (prev) => ({ ...prev, view: value === "list" ? undefined : value }), replace: true });
   const [completed, setCompleted] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [meetingVersion, setMeetingVersion] = useState(0);
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [callbackDraft, setCallbackDraft] = useState("");
   const [runnerMessage, setRunnerMessage] = useState("");
@@ -406,13 +405,7 @@ function CallCenter() {
         <CampaignPanel />
         <AutodialPanel />
         <SmtpPanel />
-        <MeetPanel lead={runnerLead} onSetup={async (lead) => {
-          setMenuOpen(false);
-          createLeadMeeting(getSafeLocalStorage(), lead.id);
-          saveSession([], []); setActiveId(lead.id); setMeetingVersion((v) => v + 1);
-          await navigate({ search: (prev) => ({ ...prev, view: "dialer" }), replace: true });
-          setSearchFocus(lead.id);
-        }} />
+        <MeetPanel />
           </SheetContent>
         </Sheet>
         {restored && leads.length === 0 && <section aria-label={t("Noch keine Leads")} className="max-w-4xl rounded-xl border border-dashed border-border p-5 space-y-3">
@@ -556,7 +549,7 @@ function CallCenter() {
                     {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
                       <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
                     </div>}
-                    <CockpitErrorBoundary key={`${l.id}-${meetingVersion}`}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
+                    <CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
                   </div>}
                   </CockpitErrorBoundary>
                 </li>
@@ -752,27 +745,14 @@ function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallS
   );
 }
 
-function MeetPanel({ lead, onSetup }: { lead: Lead | undefined; onSetup: (lead: Lead) => Promise<void> }) {
+function MeetPanel() {
   const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { setUrl(loadMeetUrl(getSafeLocalStorage())); }, []);
   if (url === null) return null;
   return (
-    <section aria-label={t("Videocalls einrichten")} className="rounded-xl border border-border p-3">
-      <h2 className="text-sm font-semibold flex items-center gap-2"><Video className="size-4 text-primary" /> {t("Videocalls einrichten")}</h2>
-      <Button className="mt-3 w-full sm:w-auto h-auto min-h-12 whitespace-normal" disabled={!lead} onClick={async () => { if (!lead) return; try { await onSetup(lead); setMsg("Link auf diesem Gerät gespeichert."); } catch { setMsg("Link konnte nicht erstellt werden. Bitte erneut versuchen."); } }}>{t("Jitsi für {0} einrichten", [lead?.name ?? "—"])}</Button>
-      {msg && <p role="status" className="mt-2 text-xs">{t(msg)}</p>}
-      <details className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
-        <summary className="cursor-pointer font-semibold text-sm">{t("Jitsi: kein Link zum Eintragen nötig")}</summary>
-        <p className="text-sm">{t("Öffnen Sie einen Kunden in Liste oder Dialer. Unter „Mitklick-Vorführung“ tippen Sie auf „Videocall-Link erstellen“. Jeder Kunde bekommt seinen eigenen Raum.")}</p>
-        <ol className="list-decimal pl-5 text-sm space-y-2">
-          <li>{t("Link erstellen: kein Konto oder Link muss hier eingetragen werden.")}</li>
-          <li>{t("Raum öffnen: bei Jitsi als Gastgeber anmelden und Mikrofon erlauben.")}</li>
-          <li>{t("Kunden einladen: WhatsApp-Nachricht senden. Der Kunde braucht kein Konto.")}</li>
-        </ol>
-        <p className="text-xs text-muted-foreground">{t("Jitsi ist kostenlos; Internetdaten können kosten. Keine normalen Telefonanrufe.")}</p>
-      </details>
+    <section aria-label={t("Optionaler Meeting-Dienst")} className="rounded-xl border border-border p-3">
       <details className="mt-3"><summary className="cursor-pointer text-sm">{t("Optional: vorhandenen Google-Meet- oder Zoom-Link nutzen")}</summary>
       <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (url.trim() && !safeHttpUrl(url)) { setMsg("Bitte einen gültigen Link eintragen."); return; } saveMeetUrl(getSafeLocalStorage(), url); setMsg("Gespeichert."); }}>
         <input type="text" inputMode="url" aria-label={t("Mein Meeting-Link (Google Meet / Zoom)")} value={url} onChange={(e) => { setUrl(e.target.value); setMsg(""); }} placeholder="https://meet.google.com/abc-defg-hij" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" />
@@ -937,7 +917,7 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
     try {
       const url = jitsi ?? createLeadMeeting(getSafeLocalStorage(), lead.id);
       setJitsi(url); window.open(url, "_blank", "noopener,noreferrer");
-      setMsg(t("Raum geöffnet: bei Jitsi anmelden, Ton testen, dann per WhatsApp einladen."));
+      setMsg(t("Videoraum geöffnet. Bei Jitsi als Gastgeber anmelden, dann den Einladungslink an den Kunden senden."));
     } catch { setMsg(t("Link konnte nicht erstellt werden. Bitte erneut versuchen.")); }
   };
   const openMore = () => setMore(true);
@@ -969,6 +949,17 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
               {tel ? <a href={tel} onClick={() => onCall(lead.id)} className={`flex flex-col items-center gap-1 rounded-2xl py-3 ${canWa ? "border border-border text-muted-foreground" : "bg-primary text-primary-foreground"}`}><Phone className="size-5" />{canWa ? t("Telefon (kostet)") : t("Anrufen")}</a> : <span className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-border py-3 text-muted-foreground"><Phone className="size-5" />{t("Keine Nummer")}</span>}
               <button type="button" onClick={video} className="flex flex-col items-center gap-1 rounded-2xl border border-border py-3"><Video className="size-5" />{jitsi ? t("Videoraum") : t("Videocall")}</button>
             </div>
+            {jitsi && !canWa && <div data-no-swipe className="rounded-xl border border-border p-3 space-y-2">
+              <p className="text-xs text-muted-foreground">{t("Festnetz: Fragen Sie nach einer E-Mail-Adresse. Der Kunde öffnet den Link auf einem Gerät mit Internet.")}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={async () => {
+                  try { await navigator.clipboard.writeText(invitation ?? jitsi); setMsg(t("Einladung kopiert.")); }
+                  catch { setMsg(t("Kopieren nicht verfügbar. Text bitte markieren und kopieren.")); }
+                }}><Copy className="size-4 shrink-0" />{t("Link kopieren")}</Button>
+                <a href={`mailto:${lead.email ?? ""}?subject=${encodeURIComponent(t("Einladung zum Videocall"))}&body=${encodeURIComponent(invitation ?? jitsi)}`} className="flex items-center justify-center gap-2 rounded-md border border-border min-h-11 px-2 py-2 text-sm font-medium"><Mail className="size-4 shrink-0" />{t("Per E-Mail senden")}</a>
+              </div>
+              <input aria-label={t("Videocall-Link")} readOnly value={jitsi} onFocus={(e) => e.target.select()} className="block w-full min-w-0 rounded-md border border-border bg-background p-2 text-xs" />
+            </div>}
             {msg && <p role="status" className="text-xs text-muted-foreground">{msg}</p>}
             <button type="button" onClick={openMore} className="w-full text-left text-sm leading-snug rounded-xl bg-secondary/50 p-3"><span className="line-clamp-3">{st.aiPitch ? "✨ " : ""}{pitch}</span></button>
             <div>

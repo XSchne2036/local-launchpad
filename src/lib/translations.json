@@ -677,5 +677,11 @@
   "Verantwortlich für den Inhalt": "Responsible for content",
   "Björn Böttjer, Anschrift wie oben (§ 18 Abs. 2 MStV).": "Björn Böttjer, address as above (section 18(2) MStV).",
   "Auch bei Unternehmen setzt ein Werbeanruf in Deutschland zumindest eine mutmaßliche Einwilligung voraus (§ 7 Abs. 2 Nr. 1 UWG). Sie liegt vor, wenn konkrete Umstände ein sachliches Interesse des Betriebs an Ihrem Angebot erwarten lassen; ein Google-Eintrag allein genügt dafür nicht.": "In Germany, a sales call to a business also requires at least presumed consent (Section 7(2) no. 1 UWG). It exists where specific circumstances suggest that the business has a genuine interest in your offer; a Google listing alone is not enough.",
-  "Für die Zulässigkeit jedes Anrufs ist das anrufende Unternehmen verantwortlich.": "The calling business is responsible for the lawfulness of each call."
+  "Für die Zulässigkeit jedes Anrufs ist das anrufende Unternehmen verantwortlich.": "The calling business is responsible for the lawfulness of each call.",
+  "Optionaler Meeting-Dienst": "Optional meeting service",
+  "Videoraum geöffnet. Bei Jitsi als Gastgeber anmelden, dann den Einladungslink an den Kunden senden.": "Video room opened. Sign in to Jitsi as the host, then send the invitation link to the customer.",
+  "Festnetz: Fragen Sie nach einer E-Mail-Adresse. Der Kunde öffnet den Link auf einem Gerät mit Internet.": "Landline: ask for an email address. The customer opens the link on a device with internet access.",
+  "Einladung kopiert.": "Invitation copied.",
+  "Einladung zum Videocall": "Video call invitation",
+  "Per E-Mail senden": "Send by email"
 }

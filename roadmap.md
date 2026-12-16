@@ -36,3 +36,5 @@
 - [ ] Google-Play-Nachweis (/.well-known/assetlinks.json) — Adresse steht, wartet auf Paketname und Fingerabdruck aus PWABuilder.
 
 - [x] Vertrauen: Betreiberangaben auf der Startseite, alte Kontaktadresse/AGB-Link entfernt, Bereich „Verantwortungsvolle Akquise“ (§ 7 UWG) und Leitfaden-Antwort zur Datenquelle.
+
+- [x] Jitsi-Einrichtung pro Betrieb aus dem Menü entfernt; Videocall-Einladung bei Festnetz direkt in der Karte kopieren und per E-Mail öffnen.
