@@ -66,12 +66,12 @@ export function VoiceDebrief({ leadName, onApply }: { leadName: string; onApply:
 
   const field = "block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground";
   return (
-    <div data-testid="voice-debrief" className="space-y-2">
+    <div data-testid="voice-debrief" data-no-swipe className="min-w-0 space-y-2 touch-auto select-text">
       {phase === "recording"
-        ? <Button className="w-full h-12 bg-red-600 text-white hover:bg-red-600/90" onClick={() => recorder.current?.stop()}><Square /> {t("Fertig – auswerten ({0}s)", [seconds])}</Button>
-        : !draft && <Button variant="outline" className="w-full h-12" disabled={phase === "busy"} onClick={() => void start(false)}><Mic /> {phase === "busy" ? t("KI wertet aus …") : t("Gespräch einsprechen – KI trägt ein")}</Button>}
+        ? <Button className="w-full min-h-12 h-auto whitespace-normal py-3 bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => recorder.current?.stop()}><Square className="shrink-0" /> {t("Fertig – auswerten ({0}s)", [seconds])}</Button>
+        : !draft && <Button variant="secondary" className="w-full min-h-12 h-auto whitespace-normal py-3" disabled={phase === "busy"} onClick={() => void start(false)}><Mic className="shrink-0" /> {phase === "busy" ? t("KI wertet aus …") : t("Gespräch einsprechen – KI trägt ein")}</Button>}
       {error && <p role="alert" className="text-xs text-destructive">{t(error)}</p>}
-      {draft && phase !== "recording" && <div role="group" aria-label={t("Vorschlag der KI")} className="rounded-2xl border border-primary/40 bg-card p-3 space-y-2">
+      {draft && phase !== "recording" && <div role="group" aria-label={t("Vorschlag der KI")} className="max-h-[42dvh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/40 bg-card p-3 space-y-2 break-words">
         <div className="text-xs font-semibold text-muted-foreground">{t("Vorschlag der KI – bitte prüfen")}</div>
         <label className="block text-xs text-muted-foreground space-y-1">{t("Ergebnis")}
           <select aria-label={t("Ergebnis")} value={draft.status} onChange={(e) => setDraft({ ...draft, status: DEBRIEF_STATUSES.find((s) => s === e.target.value) ?? draft.status })} className={field}>

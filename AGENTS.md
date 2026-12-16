@@ -26,7 +26,7 @@
 - Walkthrough: siteLanguage; previews in CallState; Jitsi UUID links per lead in safe-local-storage, on click only. Why: reuse links without network calls.
 - Email: per-agent SMTP in browser storage, sent on click; worker-mailer, nodemailer fallback on Node. Why: no shared credentials.
 
-- Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:.
+- Dialer: dialer.ts; URL view; local progress; autodial.ts (default off); swipe.ts; phoneKind picks WhatsApp vs tel:. Debrief stays inside the card with data-no-swipe and bounded scrolling. Why: microphone and review must not trigger a swipe.
 - Offline: only pwa.ts registers /sw.js; never in previews.
 - Backup: secure-backup.ts; agent→company: handover.ts (key in URL hash); WebCrypto on device. Why: no readable transit data.
 - Play: twa.ts → assetlinks.json.

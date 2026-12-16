@@ -979,6 +979,9 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
               {obj !== null && <p className="mt-2 text-sm rounded-xl border border-primary/40 bg-primary/5 p-3">{objections[obj]?.a ?? ""}</p>}
             </div>
             <div className="flex-1" />
+            <div data-no-swipe className="border-t border-border pt-3">
+              <CockpitErrorBoundary><VoiceDebrief key={lead.id} leadName={lead.name} onApply={(d) => { onUpdate(lead.id, applyDebrief(st, d)); onOutcome(d.status, d.callbackAt); }} /></CockpitErrorBoundary>
+            </div>
             <button type="button" data-no-swipe aria-label={t("Profil erweitern")} onClick={openMore}
               onPointerDown={(e) => { handleY.current = e.clientY; }}
               onPointerUp={(e) => { if (handleY.current !== null && e.clientY - handleY.current < -20) openMore(); handleY.current = null; }}
@@ -1006,7 +1009,6 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
         <Button variant="ghost" className={`${round} border-sky-500 text-sky-500`} aria-label={t("Rückruf planen")} onClick={() => card.current?.fling("down")}><CalendarClock className="size-6" /></Button>
         <Button variant="ghost" className={`${round} border-emerald-500 text-emerald-500`} aria-label={t("Interesse / Demo")} onClick={() => card.current?.fling("right")}><Heart className="size-6" /></Button>
       </div>
-      <CockpitErrorBoundary><VoiceDebrief key={lead.id} leadName={lead.name} onApply={(d) => { onUpdate(lead.id, applyDebrief(st, d)); onOutcome(d.status, d.callbackAt); }} /></CockpitErrorBoundary>
       <p className="text-center text-[11px] text-muted-foreground">{t("Ergebnisse zählen keinen zusätzlichen Anruf. Automatisches Wählen nach dem Wischen stellen Sie im Menü ein.")}</p>
       <Drawer open={more} onOpenChange={setMore} shouldScaleBackground={false}>
         <DrawerContent className="max-h-[92dvh]">
