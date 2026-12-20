@@ -38,14 +38,14 @@ function Page() {
     } catch { setError("Freischaltung nicht erreichbar. Bitte mit Internetverbindung erneut versuchen."); }
     finally { setBusy(false); }
   };
-  const mail = result ? `mailto:${result.email}?subject=${encodeURIComponent(t("Ihr Freischaltcode für LocalLift Pro"))}&body=${encodeURIComponent(t("Vielen Dank für Ihre Zahlung. Ihr Freischaltcode für den Power-Dialer: {0}\n\nIm Cockpit auf „Power-Dialer“ tippen und diese E-Mail-Adresse zusammen mit dem Code eintragen: {1}", [result.code, result.email]))}` : "";
+  const mail = result ? `mailto:${result.email}?subject=${encodeURIComponent(t("Ihr Freischaltcode für LocalLift Pro"))}&body=${encodeURIComponent(t("Ihr Freischaltcode für den Power-Dialer: {0}\n\nIm Cockpit auf „Power-Dialer“ tippen und diese E-Mail-Adresse zusammen mit dem Code eintragen: {1}", [result.code, result.email]))}` : "";
   const field = "block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground";
   return (
     <main className="min-h-screen bg-background text-foreground px-4 py-10">
       <div className="mx-auto max-w-md space-y-5">
         <Link to="/admin" className="text-sm text-primary underline underline-offset-4">{t("Zum Cockpit")}</Link>
         <h1 className="text-2xl font-bold">{t("Freischaltcodes ausstellen")}</h1>
-        <p className="text-sm text-muted-foreground">{t("Nur für den Betreiber. Nach einer PayPal-Zahlung die E-Mail-Adresse des Käufers eintragen; der Code gilt nur für diese Adresse.")}</p>
+        <p className="text-sm text-muted-foreground">{t("Nur für den Betreiber. Stellen Sie hier kostenlose Freischaltcodes aus oder stellen Sie einen vorhandenen Code erneut bereit. Der Code gilt nur für die eingetragene E-Mail-Adresse.")}</p>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <label className="block text-xs text-muted-foreground space-y-1">{t("Betreiber-Passwort")}<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} /></label>
           <label className="block text-xs text-muted-foreground space-y-1">{t("E-Mail-Adresse des Käufers")}<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></label>

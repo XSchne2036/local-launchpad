@@ -17,8 +17,9 @@ import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { loadAutodial, saveAutodial } from "@/lib/autodial";
 import { hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
-import { loadLicense, proLeads } from "@/lib/license";
+import { loadLicense, proLeads, type License } from "@/lib/license";
 import { ProPanel } from "@/components/pro-panel";
+import { ProLicense } from "@/components/pro-license";
 import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooze, type Urgency } from "@/lib/call-queue";
 import { dialerQueue, nextDialerLead } from "@/lib/dialer";
 import { leadsCsv } from "@/lib/export-csv";
@@ -88,6 +89,7 @@ function CallCenter() {
   const workspaceRef = useRef(workspace);
   const [storageWarning, setStorageWarning] = useState(false);
   const [pro, setPro] = useState(false);
+  const [license, setLicense] = useState<License | null>(null);
   const [proOpen, setProOpen] = useState(false);
   const [online, setOnline] = useState(true);
   const search = Route.useSearch();
@@ -127,7 +129,8 @@ function CallCenter() {
     const storage = getSafeLocalStorage();
     const loaded = loadWorkspace(storage, DEMO);
     setStorageWarning(!storage.isPersistent());
-    setPro(!!loadLicense(storage));
+    const savedLicense = loadLicense(storage);
+    setPro(!!savedLicense); setLicense(savedLicense);
     workspaceRef.current = loaded;
     setWorkspace(loaded);
     try {
@@ -390,6 +393,7 @@ function CallCenter() {
           <SheetContent side="right" className="w-[92vw] sm:max-w-lg overflow-y-auto space-y-4">
             <SheetHeader><SheetTitle>{t("Einstellungen & Datensicherung")}</SheetTitle><SheetDescription>{online ? t("Lokale Verwaltung") : t("Offline · Lokale Verwaltung")}</SheetDescription></SheetHeader>
             <LanguageSwitch />
+            {license ? <ProLicense license={license} /> : <Button variant="outline" onClick={() => { setMenuOpen(false); setView("dialer"); setProOpen(true); }}>{t("Pro freischalten")}</Button>}
         <div className="mt-3 flex flex-wrap gap-2 items-center">
           <Button variant="outline" onClick={sync} disabled={busy}><RefreshCw /> {t("Lokal abgleichen")}{workspace.dirty.length ? ` (${workspace.dirty.length})` : ""}</Button>
           <Button variant="outline" onClick={() => downloadJson(workspaceRef.current)}><Download /> {t("Sicherung herunterladen")}</Button>
@@ -575,8 +579,9 @@ function CallCenter() {
           <p className="min-w-0">{t("Testmodus: nur Beispiel-Leads. Eigene Leads im Dialer gibt es mit Pro.")}</p>
           <Button size="sm" onClick={() => setProOpen(true)}>{t("Pro freischalten")}</Button>
         </div>}
-        {view === "dialer" && restored && !pro && (proOpen || !runnerLead) && <ProPanel onUnlocked={() => { setPro(true); setProOpen(false); }} />}
-        {view === "dialer" && (pro || (runnerLead && !proOpen)) && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
+        {view === "dialer" && restored && (proOpen || (!pro && !runnerLead)) && <ProPanel onUnlocked={(value) => { setPro(true); setLicense(value); setProOpen(true); }} />}
+        {view === "dialer" && pro && proOpen && <div className="mx-auto max-w-md"><Button className="w-full" onClick={() => setProOpen(false)}>{t("Weiter zum Power-Dialer")}</Button></div>}
+        {view === "dialer" && !proOpen && (pro || runnerLead) && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
           armed={armed} onDisarm={() => setArmed(false)}
           remaining={runnerQueue.filter((l) => !completed.includes(l.id)).length}
           onCall={(id) => persist(recordCall(workspaceRef.current, id, new Date()))}

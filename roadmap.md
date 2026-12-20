@@ -44,3 +44,7 @@
 - [x] Power-Dialer als Pro mit PayPal-Einmalzahlung an info@nech.de und Freischaltcode.
 - [ ] Echte PayPal-Zahlung an info@nech.de prüfen — wartet auf Veröffentlichung und eine Testzahlung des Betreibers.
 - [ ] Freischaltcode für den eigenen Agenten ausstellen (/lizenz) — wartet auf den Betreiber nach der Veröffentlichung.
+
+- [x] PayPal-API: automatische Freischaltung nach geprüfter Zahlung, wiederholbare Zahlungsprüfung und lokale Lizenzanzeige im Menü; 135 Tests und 8 Browserprüfungen, echte Zahlung noch offen.
+- [x] Kostenloses Ausstellen von Codes über /lizenz beibehalten und erläutern; Ausstellung und Aktivierung im Browser geprüft.
+- [ ] PayPal-Kauf mit echtem Geld prüfen — wartet auf eine vom Betreiber durchgeführte Zahlung; verbundene PayPal-Umgebung ist live.

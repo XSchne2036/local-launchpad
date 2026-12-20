@@ -9,6 +9,7 @@ export type License = { email: string; code: string };
 
 export const normalizeEmail = (value: string) => value.trim().toLowerCase();
 export const normalizeCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const formatLicenseCode = (value: string) => normalizeCode(value).match(/.{1,4}/g)?.join("-") ?? "";
 
 export function parseLicense(raw: string | null): License | null {
   if (!raw) return null;
