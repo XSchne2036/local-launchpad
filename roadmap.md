@@ -39,6 +39,8 @@
 
 - [x] Jitsi-Einrichtung pro Betrieb aus dem Menü entfernt; Videocall-Einladung bei Festnetz direkt in der Karte kopieren und per E-Mail öffnen.
 
-- [ ] WhatsApp-Klicks in der Liste als Kontaktversuch zählen.
-- [ ] WhatsApp-Filter und Länderfilter, auch im Power-Dialer.
-- [ ] Power-Dialer als Pro mit PayPal-Einmalzahlung an info@nech.de und Freischaltcode.
+- [x] WhatsApp-Klicks in der Liste als Kontaktversuch zählen.
+- [x] WhatsApp-Filter und Länderfilter, auch im Power-Dialer.
+- [x] Power-Dialer als Pro mit PayPal-Einmalzahlung an info@nech.de und Freischaltcode.
+- [ ] Echte PayPal-Zahlung an info@nech.de prüfen — wartet auf Veröffentlichung und eine Testzahlung des Betreibers.
+- [ ] Freischaltcode für den eigenen Agenten ausstellen (/lizenz) — wartet auf den Betreiber nach der Veröffentlichung.
