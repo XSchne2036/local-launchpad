@@ -38,3 +38,7 @@
 - [x] Vertrauen: Betreiberangaben auf der Startseite, alte Kontaktadresse/AGB-Link entfernt, Bereich „Verantwortungsvolle Akquise“ (§ 7 UWG) und Leitfaden-Antwort zur Datenquelle.
 
 - [x] Jitsi-Einrichtung pro Betrieb aus dem Menü entfernt; Videocall-Einladung bei Festnetz direkt in der Karte kopieren und per E-Mail öffnen.
+
+- [ ] WhatsApp-Klicks in der Liste als Kontaktversuch zählen.
+- [ ] WhatsApp-Filter und Länderfilter, auch im Power-Dialer.
+- [ ] Power-Dialer als Pro mit PayPal-Einmalzahlung an info@nech.de und Freischaltcode.

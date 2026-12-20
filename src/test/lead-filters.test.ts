@@ -16,4 +16,13 @@ describe("Gemeinsame Zähler und Filter", () => {
     expect(matchesLeadFilter({ ...lead, website: null }, undefined, "no_website")).toBe(true);
     expect(matchesLeadFilter({ ...lead, website: "https://example.test" }, undefined, "no_website")).toBe(false);
   });
+});import { hasWhatsApp } from "../lib/lead-filters";
+describe("WhatsApp-Filter", () => {
+  it("zeigt Mobilnummern, aber weder Festnetz noch Einträge ohne Nummer", () => {
+    const mobile = { ...lead, phone: "+4915112345678" };
+    expect(hasWhatsApp(mobile)).toBe(true);
+    expect(matchesLeadFilter(mobile, undefined, "whatsapp")).toBe(true);
+    expect(matchesLeadFilter(lead, undefined, "whatsapp")).toBe(false);
+    expect(matchesLeadFilter({ ...lead, phone: null }, undefined, "whatsapp")).toBe(false);
+  });
 });

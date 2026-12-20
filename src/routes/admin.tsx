@@ -16,7 +16,9 @@ import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { loadAutodial, saveAutodial } from "@/lib/autodial";
-import { hasCallLink, hasNoWebsite, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
+import { hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
+import { loadLicense, proLeads } from "@/lib/license";
+import { ProPanel } from "@/components/pro-panel";
 import { callbackUrgency, orderQueue, snoozeCallback, sortByCallback, type Snooze, type Urgency } from "@/lib/call-queue";
 import { dialerQueue, nextDialerLead } from "@/lib/dialer";
 import { leadsCsv } from "@/lib/export-csv";
@@ -85,6 +87,8 @@ function CallCenter() {
   const [workspace, setWorkspace] = useState<Workspace>(initial);
   const workspaceRef = useRef(workspace);
   const [storageWarning, setStorageWarning] = useState(false);
+  const [pro, setPro] = useState(false);
+  const [proOpen, setProOpen] = useState(false);
   const [online, setOnline] = useState(true);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -98,7 +102,7 @@ function CallCenter() {
   const [menuOpen, setMenuOpen] = useState(false);
   const country = search.country ?? "all";
   const q = search.q ?? "";
-  const statusFilter: LeadFilter = ["all", "callbacks", "phone", "no_website", ...STATUSES.map((s) => s.id)].includes(search.filter ?? "") ? search.filter as LeadFilter : "all";
+  const statusFilter: LeadFilter = ["all", "callbacks", "phone", "whatsapp", "no_website", ...STATUSES.map((s) => s.id)].includes(search.filter ?? "") ? search.filter as LeadFilter : "all";
   const setCountry = (value: string) => void navigate({ search: (prev) => ({ ...prev, country: value === "all" ? undefined : value }), replace: true });
   const setQ = (value: string) => void navigate({ search: (prev) => ({ ...prev, q: value || undefined }), replace: true });
   const setStatusFilter = (value: LeadFilter) => void navigate({ search: (prev) => ({ ...prev, filter: value === "all" ? undefined : value }), replace: true });
@@ -123,6 +127,7 @@ function CallCenter() {
     const storage = getSafeLocalStorage();
     const loaded = loadWorkspace(storage, DEMO);
     setStorageWarning(!storage.isPersistent());
+    setPro(!!loadLicense(storage));
     workspaceRef.current = loaded;
     setWorkspace(loaded);
     try {
@@ -316,8 +321,10 @@ function CallCenter() {
   }), [leads, state, country, statusFilter, q]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const visible = useMemo(() => statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now, statusFilter]);
-  const runnerQueue = dialerQueue(filtered, state, now, skipped);
-  const runnerLead = dialerQueue(leads, state, now).find((l) => l.id === activeId && !completed.includes(l.id)) ?? runnerQueue.find((l) => !completed.includes(l.id));
+  const sampleIds = DEMO.map((d) => d.id);
+  const dialerPool = proLeads(pro, filtered, sampleIds);
+  const runnerQueue = dialerQueue(dialerPool, state, now, skipped);
+  const runnerLead = dialerQueue(proLeads(pro, leads, sampleIds), state, now).find((l) => l.id === activeId && !completed.includes(l.id)) ?? runnerQueue.find((l) => !completed.includes(l.id));
   useEffect(() => {
     if (view === "dialer" && runnerLead && runnerLead.id !== activeId) { setActiveId(runnerLead.id); setSearchFocus(runnerLead.id); }
   }, [view, runnerLead, activeId]);
@@ -334,7 +341,7 @@ function CallCenter() {
     if (result) update(runnerLead.id, { status: result, ...(callbackAt !== undefined ? { callbackAt } : {}) });
     const done = [...completed, runnerLead.id];
     saveSession(done, skipped);
-    const next = nextDialerLead(dialerQueue(filtered, workspaceRef.current.calls, new Date(), skipped), runnerLead.id, done);
+    const next = nextDialerLead(dialerQueue(dialerPool, workspaceRef.current.calls, new Date(), skipped), runnerLead.id, done);
     setActiveId(next ?? "");
     setCallbackOpen(false); setRunnerMessage("");
     if (next) setSearchFocus(next);
@@ -352,10 +359,13 @@ function CallCenter() {
   const nextDue = useMemo(() => leads.map((l) => ({ l, u: urgencyOf(l) })).filter((x): x is { l: Lead; u: Urgency } => !!x.u).sort((a, b) => a.u.minutes - b.u.minutes)[0], [leads, state, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = leads.find((l) => l.id === activeId) ?? visible[0];
+  const countryCounts = new Map<string, number>();
+  for (const l of leads) countryCounts.set(l.region, (countryCounts.get(l.region) ?? 0) + 1);
   const counts: { id: typeof statusFilter; label: string; n: number }[] = [
     { id: "all", label: "Alle", n: leads.length },
     { id: "callbacks", label: "Termine", n: leads.filter((l) => !!state[l.id]?.callbackAt).length },
     { id: "phone", label: "Mit Nummer", n: leads.filter(hasCallLink).length },
+    { id: "whatsapp", label: "WhatsApp", n: leads.filter(hasWhatsApp).length },
     { id: "no_website", label: "Ohne Website", n: leads.filter(hasNoWebsite).length },
     ...STATUSES.map((s) => ({ id: s.id, label: s.label, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length })),
   ];
@@ -373,7 +383,7 @@ function CallCenter() {
 
       <main className={`max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4 ${view === "dialer" ? "pb-6" : ""}`}>
         <nav aria-label={t("Arbeitsansicht")} className="grid grid-cols-3 gap-2 max-w-4xl">
-          {([["dialer", "Power-Dialer"], ["pipeline", "Pipeline / CRM"], ["list", "Liste & Suche"]] as const).map(([id, label]) => <Button key={id} variant={view === id ? "default" : "outline"} className="h-auto min-h-12 whitespace-normal" aria-pressed={view === id} onClick={() => setView(id)}>{t(label)}</Button>)}
+          {([["dialer", "Power-Dialer"], ["pipeline", "Pipeline / CRM"], ["list", "Liste & Suche"]] as const).map(([id, label]) => <Button key={id} variant={view === id ? "default" : "outline"} className="h-auto min-h-12 whitespace-normal" aria-pressed={view === id} onClick={() => setView(id)}>{id === "dialer" && restored && !pro && <Lock className="size-3.5 shrink-0" />}{t(label)}</Button>)}
         </nav>
         {storageWarning && <p role="alert" className="text-sm text-destructive">{t("Lokaler Speicher nicht verfügbar. Änderungen gelten nur bis zum Schließen – bitte Sicherung herunterladen.")}</p>}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -460,16 +470,19 @@ function CallCenter() {
           ))}
         </div>}
 
-        {view !== "dialer" && <div className="flex flex-wrap gap-3 items-center">
-          <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
+        <div className={view === "dialer" ? "mx-auto grid max-w-md grid-cols-2 gap-2" : "flex flex-wrap gap-3 items-center"}>
+          {view !== "dialer" && <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
             <Search className="size-4 text-muted-foreground shrink-0" />
             <input aria-label={t("Suche")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Name, Stadt, Branche")} className="bg-transparent outline-hidden text-sm w-full" />
-          </label>
-          <select aria-label={t("Land")} value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
-            <option value="all">{t("Alle Länder")}</option>
-            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
+          </label>}
+          <select aria-label={t("Land")} value={country} onChange={(e) => setCountry(e.target.value)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            <option value="all">{t("Alle Länder")} ({leads.length})</option>
+            {COUNTRIES.filter((c) => countryCounts.has(c.code) || c.code === country).map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} ({countryCounts.get(c.code) ?? 0})</option>)}
           </select>
-        </div>}
+          {view === "dialer" && <select aria-label={t("Filter")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as LeadFilter)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            {counts.map((c) => <option key={c.id} value={c.id}>{t(c.label)} ({c.n})</option>)}
+          </select>}
+        </div>
 
         {view === "pipeline" && <section aria-label={t("Pipeline / CRM")} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {STATUSES.map((phase) => {
@@ -525,7 +538,7 @@ function CallCenter() {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
                     {tel ? <a href={tel} onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
-                    {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
+                    {wa && <a href={wa} target="_blank" rel="noopener noreferrer" onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
                     <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
                     {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}
                     <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
@@ -558,13 +571,18 @@ function CallCenter() {
           </ul>}
 
         </div>}
-        {view === "dialer" && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
+        {view === "dialer" && restored && !pro && runnerLead && !proOpen && <div className="mx-auto grid max-w-md grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          <p className="min-w-0">{t("Testmodus: nur Beispiel-Leads. Eigene Leads im Dialer gibt es mit Pro.")}</p>
+          <Button size="sm" onClick={() => setProOpen(true)}>{t("Pro freischalten")}</Button>
+        </div>}
+        {view === "dialer" && restored && !pro && (proOpen || !runnerLead) && <ProPanel onUnlocked={() => { setPro(true); setProOpen(false); }} />}
+        {view === "dialer" && (pro || (runnerLead && !proOpen)) && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
           armed={armed} onDisarm={() => setArmed(false)}
           remaining={runnerQueue.filter((l) => !completed.includes(l.id)).length}
           onCall={(id) => persist(recordCall(workspaceRef.current, id, new Date()))}
           onUpdate={(id, patch) => update(id, patch)}
           onOutcome={(status, at) => advance(status, at)}
-          onSkip={() => { if (!runnerLead) return; setArmed(true); const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(filtered, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
+          onSkip={() => { if (!runnerLead) return; setArmed(true); const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(dialerPool, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
           onRestart={() => { saveSession([], []); setActiveId(""); }}
           onEdit={async (lead) => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(lead.id); setEditing(lead); setSearchFocus(lead.id); }}
           onDelete={(lead) => remove(lead)} />}

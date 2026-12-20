@@ -1,6 +1,7 @@
 import logo from "@/assets/mrermin_logo.png.asset.json";
 import { t, useI18n } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PRO } from "@/lib/license";
 import { LanguageSwitch } from "@/components/language-switch";
 import heroBg from "@/assets/hero-bg.jpg";
 import { Button } from "@/components/ui/button";
@@ -342,7 +343,7 @@ function Pricing() {
             <div className="text-5xl font-bold mb-1">0€</div>
             <div className="text-sm text-muted-foreground mb-6">{t("für immer")}</div>
             <ul className="space-y-3 text-sm mb-8">
-              {[t("Vollständige Webseite"), t("Lead-Formular"), "Subdomain", t("Mit Powered-by Badge")].map(x => (
+              {[t("Leads suchen und verwalten"), t("Liste und Pipeline"), t("Offline auf Ihrem Gerät"), t("Power-Dialer mit Beispiel-Leads testen")].map(x => (
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
@@ -351,14 +352,14 @@ function Pricing() {
           <div className="p-8 rounded-2xl border-2 border-primary/60 bg-card shadow-glow relative">
             <div className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-gradient-primary text-primary-foreground text-xs font-medium">{t("Empfohlen")}</div>
             <div className="text-sm text-accent mb-2">Pro</div>
-            <div className="text-5xl font-bold mb-1">5€</div>
-            <div className="text-sm text-muted-foreground mb-6">{t("einmalig")}</div>
+            <div className="text-5xl font-bold mb-1">{PRO.price}€</div>
+            <div className="text-sm text-muted-foreground mb-6">{t("einmalig per PayPal · kein Abo")}<br />{t("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.")}</div>
             <ul className="space-y-3 text-sm mb-8">
-              {[t("Alles aus Free"), t("Branding entfernen"), t("Eigene Domain"), t("Prioritäts-Support")].map(x => (
+              {[t("Alles aus Free"), t("Power-Dialer für Ihre eigenen Leads"), t("Wischen, Einwände und Einsprechen auf der Karte"), t("Gilt nach der Freischaltung auch offline")].map(x => (
                 <li key={x} className="flex gap-2"><Check className="size-4 text-accent shrink-0 mt-0.5" />{x}</li>
               ))}
             </ul>
-            <a href={`mailto:info@mrermin.de?subject=${encodeURIComponent(t("Pro freischalten"))}`} className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">{t("Pro freischalten")}</a>
+            <Link to="/admin" search={{ view: "dialer" }} className="block text-center w-full py-3 rounded-xl bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-105 transition">{t("Pro freischalten")}</Link>
           </div>
         </div>
       </div>

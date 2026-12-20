@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as ImpressumRouteImport } from './routes/impressum'
+import { Route as LizenzRouteImport } from './routes/lizenz'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known/assetlinks[.]json'
 
@@ -36,6 +37,11 @@ const ImpressumRoute = ImpressumRouteImport.update({
   path: '/impressum',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LizenzRoute = LizenzRouteImport.update({
+  id: '/lizenz',
+  path: '/lizenz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
+  '/lizenz': typeof LizenzRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
 }
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
+  '/lizenz': typeof LizenzRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
 }
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
+  '/lizenz': typeof LizenzRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
 }
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/datenschutz'
     | '/impressum'
+    | '/lizenz'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
   fileRoutesByTo: FileRoutesByTo
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/datenschutz'
     | '/impressum'
+    | '/lizenz'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
   id:
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/datenschutz'
     | '/impressum'
+    | '/lizenz'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
   fileRoutesById: FileRoutesById
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   DatenschutzRoute: typeof DatenschutzRoute
   ImpressumRoute: typeof ImpressumRoute
+  LizenzRoute: typeof LizenzRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
 }
@@ -139,6 +152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImpressumRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lizenz': {
+      id: '/lizenz'
+      path: '/lizenz'
+      fullPath: '/lizenz'
+      preLoaderRoute: typeof LizenzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   DatenschutzRoute: DatenschutzRoute,
   ImpressumRoute: ImpressumRoute,
+  LizenzRoute: LizenzRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
 }
