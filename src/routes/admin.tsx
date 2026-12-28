@@ -28,6 +28,8 @@ import { VoiceDebrief } from "@/components/voice-debrief";
 import { applyDebrief } from "@/lib/debrief";
 import { dailyReport, dailyReportText } from "@/lib/daily-report";
 import { HandoverPanel } from "@/components/handover-panel";
+import { MrErminPanel } from "@/components/mrermin-panel";
+import { useMrErminRef } from "@/lib/use-mrermin-ref";
 import { isHandover, openHandover } from "@/lib/handover";
 import { MIN_PASSPHRASE, decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/secure-backup";
 import { COUNTRIES, displayPhone, telUrl, whatsappUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
@@ -91,6 +93,7 @@ function CallCenter() {
   const [pro, setPro] = useState(false);
   const [license, setLicense] = useState<License | null>(null);
   const [proOpen, setProOpen] = useState(false);
+  const mrRef = useMrErminRef();
   const [online, setOnline] = useState(true);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -415,6 +418,7 @@ function CallCenter() {
           <WebsiteFields />
           <div className="flex flex-wrap gap-2 items-center"><span className="text-sm">{t("Land:")}{" "}{t(findCountry(sRegion)?.name ?? "")}</span><Button type="submit">{t("Lokal speichern")}</Button><Button type="button" variant="ghost" onClick={() => setManual(false)}>{t("Abbrechen")}</Button></div>
         </form>}
+        <MrErminPanel />
         <HandoverPanel getWorkspace={() => workspaceRef.current} />
         <CampaignPanel />
         <AutodialPanel />
@@ -543,7 +547,7 @@ function CallCenter() {
                   <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
                     {tel ? <a href={tel} onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
                     {wa && <a href={wa} target="_blank" rel="noopener noreferrer" onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
-                    <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
+                    <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale, mrRef)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
                     {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}
                     <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
                     {l.google_maps_uri && <a href={l.google_maps_uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MapIcon className="size-4" /> Maps</a>}
@@ -895,6 +899,7 @@ type DeckProps = {
 
 function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, onOutcome, onSkip, onRestart, onEdit, onDelete }: DeckProps) {
   const { t, locale } = useI18n();
+  const mrRef = useMrErminRef();
   const card = useRef<SwipeCardHandle>(null);
   const [obj, setObj] = useState<number | null>(null);
   const [more, setMore] = useState(false);
@@ -1029,7 +1034,7 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
           <DrawerHeader className="text-left"><DrawerTitle>{lead.name}</DrawerTitle><DrawerDescription>{displayPhone(lead.phone, lead.region) || t("Keine Nummer")} · {lead.address}</DrawerDescription></DrawerHeader>
           <div className="overflow-y-auto px-4 pb-8 space-y-4">
             <div className="flex flex-wrap gap-2 text-sm">
-              <Button asChild size="sm"><a href={mrerminBuildUrl(lead, locale)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
+              <Button asChild size="sm"><a href={mrerminBuildUrl(lead, locale, mrRef)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
               {lead.email && <Button asChild size="sm" variant="outline"><a href={mailtoUrl(lead, locale)}><Mail className="size-4" /> {t("E-Mail")}</a></Button>}
               {lead.google_maps_uri && <Button asChild size="sm" variant="outline"><a href={lead.google_maps_uri} target="_blank" rel="noopener noreferrer"><MapIcon className="size-4" /> Maps</a></Button>}
               <Button size="sm" variant="outline" onClick={() => downloadVcard(lead)}><Contact className="size-4" /> {t("Kontakt speichern")}</Button>

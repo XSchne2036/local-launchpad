@@ -50,4 +50,5 @@
 - [ ] PayPal-Kauf mit echtem Geld prüfen — wartet auf eine vom Betreiber durchgeführte Zahlung; verbundene PayPal-Umgebung ist live.
 
 - [x] MrErmin-Link an die neue Schnittstelle angepasst: Längenbegrenzung, Hinweis auf Wartezeit und Limits, Empfehlungscode vorbereitet.
-- [ ] Empfehlungscode des Betreibers eintragen — wartet auf den Code aus dem MrErmin-Dashboard.
+- [x] „Mit MrErmin verbinden“: jeder Nutzer holt seinen eigenen Empfehlungscode per Anmeldung oder trägt ihn von Hand ein.
+- [ ] Anmeldung mit einem echten MrErmin-Konto auf locallift.mrermin.de durchspielen — wartet auf Veröffentlichung.
