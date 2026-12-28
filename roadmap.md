@@ -52,3 +52,7 @@
 - [x] MrErmin-Link an die neue Schnittstelle angepasst: Längenbegrenzung, Hinweis auf Wartezeit und Limits, Empfehlungscode vorbereitet.
 - [x] „Mit MrErmin verbinden“: jeder Nutzer holt seinen eigenen Empfehlungscode per Anmeldung oder trägt ihn von Hand ein.
 - [ ] Anmeldung mit einem echten MrErmin-Konto auf locallift.mrermin.de durchspielen — wartet auf Veröffentlichung.
+
+- [x] Cockpit mit 1.000 Leads: begrenzte Kartenanzeige, schnellere Rufnummernprüfung und Terminsortierung, verzögertes Speichern beim Tippen.
+- [x] Direkte WhatsApp-App-Links in Liste und Leitfaden statt wa.me-Zwischenseiten.
+- [x] Lokale Volltextsuche in Liste, Pipeline und Power-Dialer einschließlich Telefonnummern und Gesprächsnotizen.
