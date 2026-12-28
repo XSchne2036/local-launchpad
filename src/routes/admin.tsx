@@ -2,7 +2,7 @@ import logo from "@/assets/mrermin_logo.png.asset.json";
 import { t, useI18n } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/language-switch";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Phone, MessageCircle, Globe, Star, Search, ArrowLeft, Copy, Mail, Contact, Map as MapIcon, Radar, RefreshCw, Download, Plus, X, Pencil, Trash2, CalendarClock, Sparkles, Settings2, Video, ExternalLink, Menu, Heart, PhoneOff, SkipForward, ChevronUp, Lock, Share2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -16,7 +16,7 @@ import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { loadAutodial, saveAutodial } from "@/lib/autodial";
-import { hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, type LeadFilter } from "@/lib/lead-filters";
+import { hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, matchesLeadQuery, type LeadFilter } from "@/lib/lead-filters";
 import { loadLicense, proLeads, type License } from "@/lib/license";
 import { ProPanel } from "@/components/pro-panel";
 import { ProLicense } from "@/components/pro-license";
@@ -32,13 +32,14 @@ import { MrErminPanel } from "@/components/mrermin-panel";
 import { useMrErminRef } from "@/lib/use-mrermin-ref";
 import { isHandover, openHandover } from "@/lib/handover";
 import { MIN_PASSPHRASE, decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/secure-backup";
-import { COUNTRIES, displayPhone, telUrl, whatsappUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
+import { COUNTRIES, displayPhone, telUrl, whatsappAppUrl, phoneKind, findCountry } from "@/lib/phone";
 import { generatePitch } from "@/lib/pitch.functions";
 import { loadMeetUrl, saveMeetUrl, safeHttpUrl, walkthroughText, loadLeadMeeting, createLeadMeeting, meetingInvitation } from "@/lib/walkthrough";
 import { loadCampaign, saveCampaign, pitchPrompt, type Campaign } from "@/lib/pitch";
 import { sendEmail } from "@/lib/smtp.functions";
 import { loadSmtp, saveSmtp, defaultPort, EMPTY_SMTP, type SmtpSettings } from "@/lib/smtp";
 import { mrerminBuildUrl, mailtoUrl, mailDraft, vcardText, type Lead } from "@/lib/builders";
+import { LeadRow } from "@/components/lead-row";
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>): { filter?: string; country?: string; q?: string; view?: string } => ({
@@ -69,6 +70,10 @@ const DEMO: Lead[] = [
   { id: "d5", name: "Joe's Plumbing", category: "Handwerker", city: "Austin", address: "512 Congress Ave, Austin, TX, USA", phone: "(512) 555-0142", email: "hello@joesplumbing.example", rating: 4.5, rating_count: 64, region: "US" },
   { id: "d6", name: "Bondi Barbers", category: "Friseur", city: "Sydney", address: "Hall St 40, Bondi Beach NSW, Australia", phone: "02 9130 1234", rating: 4.7, rating_count: 210, region: "AU" },
 ];
+const DEMO_ID_LIST = DEMO.map((d) => d.id);
+const DEMO_IDS = new Set(DEMO_ID_LIST);
+const LIST_PAGE_SIZE = 50;
+const PIPELINE_PAGE_SIZE = 25;
 
 const OBJECTIONS: { q: string; a: string }[] = [
   { q: "Brauchen wir nicht", a: "Verstehe ich. Die meisten Kunden suchen heute zuerst online – ohne Website landen sie beim Mitbewerber. Die Vorschau ist schon fertig und kostet Sie nichts." },
@@ -111,6 +116,14 @@ function CallCenter() {
   const setCountry = (value: string) => void navigate({ search: (prev) => ({ ...prev, country: value === "all" ? undefined : value }), replace: true });
   const setQ = (value: string) => void navigate({ search: (prev) => ({ ...prev, q: value || undefined }), replace: true });
   const setStatusFilter = (value: LeadFilter) => void navigate({ search: (prev) => ({ ...prev, filter: value === "all" ? undefined : value }), replace: true });
+  const [searchDraft, setSearchDraft] = useState(q);
+  const deferredQ = useDeferredValue(searchDraft);
+  useEffect(() => { setSearchDraft(q); }, [q]);
+  useEffect(() => {
+    if (searchDraft === q) return;
+    const id = setTimeout(() => setQ(searchDraft), 250);
+    return () => clearTimeout(id);
+  }, [searchDraft, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const [searchFocus, setSearchFocus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState(DEMO[0]?.id ?? "");
   const [restored, setRestored] = useState(false);
@@ -119,7 +132,31 @@ function CallCenter() {
   const leads = workspace.leads;
   const state = workspace.calls;
 
-  const persist = (next: Workspace) => {
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef(false);
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    if (!pendingSave.current) return true;
+    pendingSave.current = false;
+    const storage = getSafeLocalStorage();
+    const saved = saveWorkspace(storage, workspaceRef.current);
+    const persistent = saved && storage.isPersistent();
+    setStorageWarning(!persistent);
+    return persistent;
+  }, []);
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flushSave(); };
+    window.addEventListener("pagehide", flushSave);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushSave);
+      document.removeEventListener("visibilitychange", onHide);
+      flushSave();
+    };
+  }, [flushSave]);
+  const persist = useCallback((next: Workspace) => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    pendingSave.current = false;
     workspaceRef.current = next;
     setWorkspace(next);
     const storage = getSafeLocalStorage();
@@ -127,7 +164,14 @@ function CallCenter() {
     const persistent = saved && storage.isPersistent();
     setStorageWarning(!persistent);
     return persistent;
-  };
+  }, []);
+  const persistDeferred = useCallback((next: Workspace) => {
+    workspaceRef.current = next;
+    setWorkspace(next);
+    pendingSave.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { flushSave(); }, 300);
+  }, [flushSave]);
   useEffect(() => {
     const storage = getSafeLocalStorage();
     const loaded = loadWorkspace(storage, DEMO);
@@ -156,10 +200,10 @@ function CallCenter() {
     };
   }, []);
 
-  const update = (id: string, patch: Partial<CallState>) => {
+  const update = useCallback((id: string, patch: Partial<CallState>, deferred = false) => {
     const next = updateCall(workspaceRef.current, id, patch);
-    persist(next);
-  };
+    if (deferred) persistDeferred(next); else persist(next);
+  }, [persist, persistDeferred]);
 
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,7 +219,6 @@ function CallCenter() {
   const [guideHidden, setGuideHidden] = useState(true);
   useEffect(() => { setGuideHidden(getSafeLocalStorage().getItem("ll-onboarding-v1") === "done"); if (window.location.hash.startsWith("#pair=")) setMenuOpen(true); }, []);
   const hideGuide = () => { getSafeLocalStorage().setItem("ll-onboarding-v1", "done"); setGuideHidden(true); };
-  const sampleCount = workspace.leads.filter((l) => DEMO.some((d) => d.id === l.id)).length;
   const removeSamples = () => {
     if (!confirm(t("Alle Beispiel-Leads samt Testnotizen entfernen? Eigene Leads bleiben erhalten."))) return;
     persist(removeLeads(workspaceRef.current, DEMO.map((d) => d.id)));
@@ -190,29 +233,35 @@ function CallCenter() {
   const goSearch = async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); searchInput.current?.focus(); };
   const [editing, setEditing] = useState<Lead | null>(null);
 
-  const remove = (lead: Lead) => {
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+
+  const remove = useCallback((lead: Lead) => {
     if (!confirm(t("„{0}“ aus der lokalen Liste löschen? Kundenantwort, Rückruftermin und Notizen werden ebenfalls entfernt.", [lead.name]))) return;
     persist(deleteLead(workspaceRef.current, lead.id));
-    if (activeId === lead.id) setActiveId("");
-    if (editing?.id === lead.id) setEditing(null);
+    if (activeIdRef.current === lead.id) setActiveId("");
+    if (editingRef.current?.id === lead.id) setEditing(null);
     setMsg({ text: t("{0} aus der lokalen Liste gelöscht.", [lead.name]), ok: true });
-  };
+  }, [persist, t]);
 
-  const saveEdit = (form: HTMLFormElement) => {
-    if (!editing) return;
+  const saveEdit = useCallback((form: HTMLFormElement) => {
+    const current = editingRef.current;
+    if (!current) return;
     const fields = new FormData(form);
-    const lead: Lead = { ...editing,
+    const lead: Lead = { ...current,
       name: String(fields.get("name") ?? "").trim(), category: String(fields.get("category") ?? "").trim(),
       city: String(fields.get("city") ?? "").trim(), address: String(fields.get("address") ?? "").trim(),
       phone: String(fields.get("phone") ?? "").trim() || null, email: String(fields.get("email") ?? "").trim() || null,
-      region: String(fields.get("region") ?? editing.region),
+      region: String(fields.get("region") ?? current.region),
       ...websiteFields(fields),
     };
     if (!lead.name) return;
     persist(editLead(workspaceRef.current, lead));
     setEditing(null);
     setMsg({ text: t("{0} lokal geändert.", [lead.name]), ok: true });
-  };
+  }, [persist, t]);
   const sync = async () => {
     setBusy(true);
     try {
@@ -319,18 +368,33 @@ function CallCenter() {
     }
   };
 
-  const urgencyOf = (l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now);
+  const urgencyOf = useCallback((l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now), [state, now]);
   const filtered = useMemo(() => leads.filter((l) => {
     return (country === "all" || l.region === country)
       && matchesLeadFilter(l, state[l.id], statusFilter)
-      && (!q || `${l.name} ${l.city} ${l.category}`.toLowerCase().includes(q.toLowerCase()));
-  }), [leads, state, country, statusFilter, q]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const visible = useMemo(() => statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf), [filtered, activeId, state, now, statusFilter]);
-  const sampleIds = DEMO.map((d) => d.id);
-  const dialerPool = proLeads(pro, filtered, sampleIds);
-  const runnerQueue = dialerQueue(dialerPool, state, now, skipped);
-  const runnerLead = dialerQueue(proLeads(pro, leads, sampleIds), state, now).find((l) => l.id === activeId && !completed.includes(l.id)) ?? runnerQueue.find((l) => !completed.includes(l.id));
+      && matchesLeadQuery(l, state[l.id], deferredQ);
+  }), [leads, state, country, statusFilter, deferredQ]);
+  const visible = useMemo(() => {
+    if (view !== "list") return [];
+    return statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf);
+  }, [view, filtered, activeId, state, statusFilter, urgencyOf]);
+  const [listLimit, setListLimit] = useState(LIST_PAGE_SIZE);
+  const [pipelineLimits, setPipelineLimits] = useState<Record<string, number>>({});
+  useEffect(() => { setListLimit(LIST_PAGE_SIZE); setPipelineLimits({}); }, [country, statusFilter, deferredQ]);
+  const completedSet = useMemo(() => new Set(completed), [completed]);
+  const dialerPool = useMemo(() => view === "dialer" ? proLeads(pro, filtered, DEMO_ID_LIST) : [], [view, pro, filtered]);
+  const runnerQueue = useMemo(() => view === "dialer" ? dialerQueue(dialerPool, state, now, skipped) : [], [view, dialerPool, state, now, skipped]);
+  const runnerLead = useMemo(() => {
+    if (view !== "dialer") return undefined;
+    const fromQueue = runnerQueue.find((l) => l.id === activeId && !completedSet.has(l.id));
+    if (fromQueue) return fromQueue;
+    if (activeId && !completedSet.has(activeId) && !deferredQ && country === "all" && statusFilter === "all") {
+      const fromAll = dialerQueue(proLeads(pro, leads, DEMO_ID_LIST), state, now).find((l) => l.id === activeId);
+      if (fromAll) return fromAll;
+    }
+    return runnerQueue.find((l) => !completedSet.has(l.id));
+  }, [view, runnerQueue, activeId, completedSet, deferredQ, country, statusFilter, pro, leads, state, now]);
+  const remainingCount = useMemo(() => runnerQueue.filter((l) => !completedSet.has(l.id)).length, [runnerQueue, completedSet]);
   useEffect(() => {
     if (view === "dialer" && runnerLead && runnerLead.id !== activeId) { setActiveId(runnerLead.id); setSearchFocus(runnerLead.id); }
   }, [view, runnerLead, activeId]);
@@ -356,25 +420,65 @@ function CallCenter() {
     saveSession([], []); setActiveId(""); setCallbackOpen(false);
     void navigate({ search: (prev) => ({ ...prev, filter: filter === "all" ? undefined : filter, view: "dialer" }), replace: true });
   };
-  const snooze = (id: string, option: Snooze | "done") => update(id, { callbackAt: option === "done" ? "" : snoozeCallback(state[id]?.callbackAt, option, new Date()) });
+  const snooze = useCallback((id: string, option: Snooze | "done") => update(id, { callbackAt: option === "done" ? "" : snoozeCallback(workspaceRef.current.calls[id]?.callbackAt, option, new Date()) }), [update]);
   useEffect(() => {
-    if (!searchFocus || !visible.some((lead) => lead.id === searchFocus)) return;
+    if (!searchFocus) return;
+    const idx = visible.findIndex((lead) => lead.id === searchFocus);
+    if (idx === -1) return;
+    if (idx >= listLimit) { setListLimit(idx + LIST_PAGE_SIZE); return; }
     document.getElementById(`lead-${searchFocus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     setSearchFocus(null);
-  }, [searchFocus, visible]);
-  const nextDue = useMemo(() => leads.map((l) => ({ l, u: urgencyOf(l) })).filter((x): x is { l: Lead; u: Urgency } => !!x.u).sort((a, b) => a.u.minutes - b.u.minutes)[0], [leads, state, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchFocus, visible, listLimit]);
+  const nextDue = useMemo(() => {
+    let best: { l: Lead; u: Urgency } | undefined;
+    for (const l of leads) {
+      const u = urgencyOf(l);
+      if (u && (!best || u.minutes < best.u.minutes)) best = { l, u };
+    }
+    return best;
+  }, [leads, urgencyOf]);
 
-  const active = leads.find((l) => l.id === activeId) ?? visible[0];
-  const countryCounts = new Map<string, number>();
-  for (const l of leads) countryCounts.set(l.region, (countryCounts.get(l.region) ?? 0) + 1);
-  const counts: { id: typeof statusFilter; label: string; n: number }[] = [
-    { id: "all", label: "Alle", n: leads.length },
-    { id: "callbacks", label: "Termine", n: leads.filter((l) => !!state[l.id]?.callbackAt).length },
-    { id: "phone", label: "Mit Nummer", n: leads.filter(hasCallLink).length },
-    { id: "whatsapp", label: "WhatsApp", n: leads.filter(hasWhatsApp).length },
-    { id: "no_website", label: "Ohne Website", n: leads.filter(hasNoWebsite).length },
-    ...STATUSES.map((s) => ({ id: s.id, label: s.label, n: leads.filter((l) => (state[l.id]?.status ?? "new") === s.id).length })),
-  ];
+  const active = useMemo(() => leads.find((l) => l.id === activeId) ?? visible[0], [leads, activeId, visible]);
+  const { counts, countryCounts, sampleCount } = useMemo(() => {
+    const byCountry = new Map<string, number>();
+    const byStatus: Record<string, number> = {};
+    let callbacks = 0; let phone = 0; let whatsapp = 0; let noWebsite = 0; let samples = 0;
+    for (const l of leads) {
+      byCountry.set(l.region, (byCountry.get(l.region) ?? 0) + 1);
+      if (DEMO_IDS.has(l.id)) samples++;
+      const c = state[l.id];
+      if (c?.callbackAt) callbacks++;
+      if (hasCallLink(l)) phone++;
+      if (hasWhatsApp(l)) whatsapp++;
+      if (hasNoWebsite(l)) noWebsite++;
+      const st = c?.status ?? "new";
+      byStatus[st] = (byStatus[st] ?? 0) + 1;
+    }
+    const list: { id: typeof statusFilter; label: string; n: number }[] = [
+      { id: "all", label: "Alle", n: leads.length },
+      { id: "callbacks", label: "Termine", n: callbacks },
+      { id: "phone", label: "Mit Nummer", n: phone },
+      { id: "whatsapp", label: "WhatsApp", n: whatsapp },
+      { id: "no_website", label: "Ohne Website", n: noWebsite },
+      ...STATUSES.map((s) => ({ id: s.id, label: s.label, n: byStatus[s.id] ?? 0 })),
+    ];
+    return { counts: list, countryCounts: byCountry, sampleCount: samples };
+  }, [leads, state]);
+  const callsToday = useMemo(() => callsOnDay(state, now), [state, now]);
+  const formatTime = useCallback((iso: string) => formatCallTime(iso, locale), [locale]);
+  const handleRowCall = useCallback((id: string) => { setActiveId(id); persist(recordCall(workspaceRef.current, id, new Date())); }, [persist]);
+  const handleToggleEdit = useCallback((lead: Lead) => setEditing((prev) => prev?.id === lead.id ? null : lead), []);
+  const handleCancelEdit = useCallback(() => setEditing(null), []);
+  const renderWebsiteFields = useCallback((lead: Lead) => <WebsiteFields lead={lead} />, []);
+  const renderSnoozeButtons = useCallback((fn: (o: Snooze | "done") => void) => <SnoozeButtons onSnooze={fn} />, []);
+  const pipelineGroups = useMemo(() => {
+    if (view !== "pipeline") return null;
+    const map = new Map<string, Lead[]>();
+    for (const s of STATUSES) map.set(s.id, []);
+    for (const l of filtered) map.get(state[l.id]?.status ?? "new")?.push(l);
+    for (const [k, items] of map) map.set(k, sortByCallback(items, (l) => state[l.id]?.callbackAt));
+    return map;
+  }, [view, filtered, state]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -407,7 +511,7 @@ function CallCenter() {
           <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label={t("Sicherung importieren")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ""; }} />
           <Button variant="outline" onClick={() => setManual(!manual)}><Plus /> {t("Lead anlegen")}</Button>
           {sampleCount > 0 ? <Button variant="outline" onClick={removeSamples}><Trash2 /> {t("Beispiel-Leads entfernen")}</Button> : <Button variant="outline" onClick={loadSamples}><Plus /> {t("Beispiel-Leads laden")}</Button>}
-          <span className="text-xs text-muted-foreground">{sampleCount} {t("Beispieldaten ·")} {leads.filter((l) => !DEMO.some((d) => d.id === l.id)).length} {t("gespeicherte Leads")}</span>
+          <span className="text-xs text-muted-foreground">{sampleCount} {t("Beispieldaten ·")} {leads.length - sampleCount} {t("gespeicherte Leads")}</span>
         </div>
         {menuMsg && <p role={menuMsg.ok ? "status" : "alert"} className={`text-sm ${menuMsg.ok ? "text-primary" : "text-destructive"}`}>{t(menuMsg.text)}</p>}
         <p className="text-xs text-muted-foreground">{t("Die verschlüsselte Sicherung wird auf diesem Gerät mit Ihrem Passwort verschlüsselt. Das Tagesergebnis ist lesbarer Text – nur an berechtigte Personen senden.")}</p>
@@ -467,7 +571,7 @@ function CallCenter() {
         {view !== "dialer" && <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-6 gap-2">
           <div data-testid="calls-today" className="flex flex-col items-start rounded-xl border border-primary/40 bg-primary/5 px-3 py-2">
             <div className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="size-3" /> {t("Anrufe heute")}</div>
-            <div className="text-xl font-bold">{callsOnDay(state, new Date())}</div>
+            <div className="text-xl font-bold">{callsToday}</div>
           </div>
           {counts.map((c) => (
             <Button variant="ghost" key={c.id} aria-pressed={statusFilter === c.id} onClick={() => setStatusFilter(statusFilter === c.id ? "all" : c.id)}
@@ -478,11 +582,14 @@ function CallCenter() {
           ))}
         </div>}
 
-        <div className={view === "dialer" ? "mx-auto grid max-w-md grid-cols-2 gap-2" : "flex flex-wrap gap-3 items-center"}>
-          {view !== "dialer" && <label className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 flex-1">
+        <div className={view === "dialer" ? "mx-auto max-w-md space-y-2" : "flex flex-wrap gap-3 items-center"}>
+          <label className={`flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 min-w-0 ${view === "dialer" ? "w-full" : "flex-1"}`}>
             <Search className="size-4 text-muted-foreground shrink-0" />
-            <input aria-label={t("Suche")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Name, Stadt, Branche")} className="bg-transparent outline-hidden text-sm w-full" />
-          </label>}
+            <input aria-label={t("Suche")} value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} placeholder={t("Name, Stadt, Branche, Telefon, Notiz …")} className="bg-transparent outline-hidden text-sm w-full min-w-0" />
+            {searchDraft && <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{t("{0} Treffer", [filtered.length])}</span>}
+            {searchDraft && <button type="button" aria-label={t("Suche leeren")} onClick={() => { setSearchDraft(""); setQ(""); }} className="text-muted-foreground hover:text-foreground shrink-0"><X className="size-4" /></button>}
+          </label>
+          <div className={view === "dialer" ? "grid grid-cols-2 gap-2" : "contents"}>
           <select aria-label={t("Land")} value={country} onChange={(e) => setCountry(e.target.value)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
             <option value="all">{t("Alle Länder")} ({leads.length})</option>
             {COUNTRIES.filter((c) => countryCounts.has(c.code) || c.code === country).map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} ({countryCounts.get(c.code) ?? 0})</option>)}
@@ -490,20 +597,24 @@ function CallCenter() {
           {view === "dialer" && <select aria-label={t("Filter")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as LeadFilter)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
             {counts.map((c) => <option key={c.id} value={c.id}>{t(c.label)} ({c.n})</option>)}
           </select>}
+          </div>
         </div>
 
         {view === "pipeline" && <section aria-label={t("Pipeline / CRM")} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {STATUSES.map((phase) => {
-            const phaseLeads = filtered.filter((l) => (state[l.id]?.status ?? "new") === phase.id);
+            const phaseLeads = pipelineGroups?.get(phase.id) ?? [];
+            const limit = pipelineLimits[phase.id] ?? PIPELINE_PAGE_SIZE;
+            const shown = phaseLeads.slice(0, limit);
             return <article key={phase.id} className="rounded-xl border border-border bg-card/40 p-4 space-y-3">
               <h2 className="font-semibold">{t(phase.label)} <span className="text-primary">{phaseLeads.length}</span></h2>
               <Button variant="outline" disabled={!phaseLeads.length || phase.id === "won" || phase.id === "rejected"} onClick={() => startPhase(phase.id)}>{t("Phase im Dialer starten")}</Button>
-              <ul className="space-y-2">{sortByCallback(phaseLeads, (l) => state[l.id]?.callbackAt).map((l) => <li key={l.id}>
+              <ul className="space-y-2">{shown.map((l) => <li key={l.id}>
                 <button className="w-full text-left rounded-lg border border-border p-3 text-sm" onClick={async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(l.id); setSearchFocus(l.id); }}>
                   <span className="block font-medium">{l.name}</span>
                   <span className="block text-xs text-muted-foreground">{l.city}{state[l.id]?.callbackAt ? ` · ${formatCallTime(state[l.id]?.callbackAt ?? "", locale)}` : ""}</span>
                 </button>
               </li>)}</ul>
+              {phaseLeads.length > limit && <Button variant="ghost" size="sm" className="w-full" onClick={() => setPipelineLimits((prev) => ({ ...prev, [phase.id]: limit + PIPELINE_PAGE_SIZE }))}>{t("Mehr laden ({0} weitere)", [phaseLeads.length - limit])}</Button>}
             </article>;
           })}
         </section>}
@@ -515,67 +626,30 @@ function CallCenter() {
           </div>}
           {view === "list" && <ul className="space-y-2">
             {visible.length === 0 && <li className="text-sm text-muted-foreground p-6 text-center border border-dashed border-border rounded-xl">{t("Keine Leads für diese Auswahl.")}</li>}
-            {visible.map((l) => {
-              const st = state[l.id]?.status ?? "new";
-              const wa = whatsappUrl(l.phone, l.region);
-              const tel = telUrl(l.phone, l.region);
-              const calls = state[l.id]?.callLog ?? [];
-              const lastCall = calls.at(-1);
-              const urgency = urgencyOf(l);
+            {visible.slice(0, listLimit).map((l) => {
+              const call = state[l.id];
+              const calls = call?.callLog ?? [];
+              const isActiveRow = active?.id === l.id;
               return (
-                <li key={l.id} id={`lead-${l.id}`} data-testid={`lead-${l.id}`}
-                  className={`rounded-xl border p-4 transition cursor-pointer ${urgency?.level === "due" ? "border-red-500 border-2 bg-red-500/15" : urgency ? "border-amber-400 border-2 bg-amber-400/15" : active?.id === l.id ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"} ${active?.id === l.id && urgency ? "ring-3 ring-primary" : ""}`}
-                  onClick={() => setActiveId(l.id)}>
-                  <CockpitErrorBoundary>
-                  {urgency && <div data-testid={`due-${l.id}`} className={`mb-2 rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide ${urgency.level === "due" ? "bg-red-600 text-white animate-pulse" : "bg-amber-300 text-amber-950"}`}>
-                    {urgency.minutes <= 0 ? t("🔥 Sales Call – Rückruf jetzt fällig · {0}", [formatCallTime(state[l.id]?.callbackAt ?? "", locale)]) : t("⏰ Sales Call – Rückruf in {0} Min · {1}", [urgency.minutes, formatCallTime(state[l.id]?.callbackAt ?? "", locale)])}
-                    {(state[l.id]?.customerResponse || state[l.id]?.note) ? <span className="block normal-case font-semibold tracking-normal truncate">{state[l.id]?.customerResponse || state[l.id]?.note}</span> : null}
-                    {urgency.minutes <= 10 && <div className="mt-1 normal-case tracking-normal"><SnoozeButtons onSnooze={(o) => snooze(l.id, o)} /></div>}
-                  </div>}
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start">
-                    <div className="min-w-0">
-                      <div className="font-semibold truncate">{findCountry(l.region)?.flag} {l.name}</div>
-                      <div className="text-xs text-muted-foreground truncate"><MapPin className="inline size-3" /> {DEMO.some((d) => d.id === l.id) ? t(l.category) : l.category} · {l.address}</div>
-                      <div className="text-xs text-muted-foreground mt-1">{hasNoWebsite(l) ? t("Keine Website bei Google hinterlegt / bestätigt") : l.website ? t("Website vorhanden") : t("Website-Status unbekannt")}</div>
-                      {l.rating ? <div className="text-xs mt-1"><Star className="inline size-3 text-primary" /> {l.rating} ({l.rating_count})</div> : null}
+                <LeadRow key={l.id} lead={l} call={call} isDemo={DEMO_IDS.has(l.id)} isActive={isActiveRow} isEditing={editing?.id === l.id}
+                  urgency={urgencyOf(l)} mrRef={mrRef} formatTime={formatTime}
+                  onSelect={setActiveId} onCall={handleRowCall} onUpdate={update} onSnooze={snooze}
+                  onToggleEdit={handleToggleEdit} onSaveEdit={saveEdit} onCancelEdit={handleCancelEdit}
+                  onDelete={remove} onDownloadVcard={downloadVcard}
+                  renderWebsiteFields={renderWebsiteFields} renderSnoozeButtons={renderSnoozeButtons}
+                  activeDetail={isActiveRow ? (
+                    <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+                      {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
+                      </div>}
+                      <CockpitErrorBoundary key={l.id}><Script lead={l} st={call ?? { status: "new", note: "" }} onChange={(p, d) => update(l.id, p, d)} /></CockpitErrorBoundary>
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0 text-right">
-                      <span className="text-xs rounded-full border border-border px-2 py-1">{t(STATUSES.find((s) => s.id === st)?.label ?? "")}</span>
-                      {calls.length > 0 && <span data-testid={`calls-${l.id}`} className="text-xs text-muted-foreground"><Phone className="inline size-3" /> {t("{0}× angerufen", [calls.length])}{lastCall ? ` · ${formatCallTime(lastCall, locale)}` : ""}</span>}
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
-                    {tel ? <a href={tel} onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Phone className="size-4" /> {displayPhone(l.phone, l.region)}</a> : <span className="text-muted-foreground text-xs">{t("Keine Nummer")}</span>}
-                    {wa && <a href={wa} target="_blank" rel="noopener noreferrer" onClick={() => { setActiveId(l.id); persist(recordCall(workspaceRef.current, l.id, new Date())); }} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MessageCircle className="size-4" /> WhatsApp</a>}
-                    <Button asChild size="sm"><a href={mrerminBuildUrl(l, locale, mrRef)} target="_blank" rel="noopener noreferrer"><Globe className="size-4" /> Build with MrErmin</a></Button>
-                    {l.email && <a href={mailtoUrl(l, locale)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Mail className="size-4" /> {t("E-Mail")}</a>}
-                    <Button variant="outline" type="button" onClick={() => downloadVcard(l)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><Contact className="size-4" /> {t("Kontakt speichern")}</Button>
-                    {l.google_maps_uri && <a href={l.google_maps_uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 hover:bg-secondary"><MapIcon className="size-4" /> Maps</a>}
-                    <Button variant="outline" size="sm" onClick={() => setEditing(editing?.id === l.id ? null : l)}><Pencil /> {t("Ändern")}</Button>
-                    <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => remove(l)}><Trash2 /> {t("Löschen")}</Button>
-                  </div>
-                  {editing?.id === l.id && <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); saveEdit(e.currentTarget); }} className="mt-4 border-t border-border pt-4 space-y-3">
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      {([["name", t("Firmenname")], ["category", t("Branche")], ["city", t("Stadt")], ["address", t("Adresse")], ["phone", t("Telefon")], ["email", t("E-Mail-Adresse")]] as const).map(([key, label]) => <label key={key} className="min-w-0 text-xs text-muted-foreground space-y-1 block">{label}<input name={key} defaultValue={editing[key] ?? ""} required={key === "name"} type={key === "email" ? "email" : "text"} className="block w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground" /></label>)}
-                      <label className="text-xs text-muted-foreground space-y-1">{t("Land")}<select name="region" defaultValue={editing.region} className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)} (+{c.dial})</option>)}</select></label>
-                    </div>
-                    <WebsiteFields lead={editing} />
-                    <div className="flex gap-2"><Button type="submit" size="sm">{t("Änderungen speichern")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>{t("Abbrechen")}</Button></div>
-                  </form>}
-                  <div className="mt-4 grid sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)] gap-3 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
-                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [l.name])} value={state[l.id]?.customerResponse ?? ""} onChange={(e) => update(l.id, { customerResponse: e.target.value })} className="block w-full min-h-20 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
-                    <label className="block min-w-0 text-xs text-muted-foreground space-y-1"><span className="flex items-center gap-1"><CalendarClock className="size-3" /> {t("Rückruftermin")}</span><input aria-label={t("Rückruftermin für {0}", [l.name])} type="datetime-local" value={state[l.id]?.callbackAt ?? ""} onChange={(e) => update(l.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
-                  </div>
-                  {active?.id === l.id && <div className="mt-4 border-t border-border pt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
-                    {calls.length > 0 && <div data-testid={`call-history-${l.id}`} className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}
-                    </div>}
-                    <CockpitErrorBoundary key={l.id}><Script lead={l} st={state[l.id] ?? { status: "new", note: "" }} onChange={(p) => update(l.id, p)} /></CockpitErrorBoundary>
-                  </div>}
-                  </CockpitErrorBoundary>
-                </li>
+                  ) : null} />
               );
             })}
+            {visible.length > listLimit && <li className="pt-2 text-center">
+              <Button variant="outline" onClick={() => setListLimit((n) => n + LIST_PAGE_SIZE)}>{t("{0} von {1} angezeigt – weitere {2} laden", [listLimit, visible.length, Math.min(LIST_PAGE_SIZE, visible.length - listLimit)])}</Button>
+            </li>}
           </ul>}
 
         </div>}
@@ -587,9 +661,9 @@ function CallCenter() {
         {view === "dialer" && pro && proOpen && <div className="mx-auto max-w-md"><Button className="w-full" onClick={() => setProOpen(false)}>{t("Weiter zum Power-Dialer")}</Button></div>}
         {view === "dialer" && !proOpen && (pro || runnerLead) && <DialerDeck key={runnerLead?.id ?? "none"} lead={runnerLead} st={runnerLead ? state[runnerLead.id] ?? { status: "new", note: "" } : { status: "new", note: "" }}
           armed={armed} onDisarm={() => setArmed(false)}
-          remaining={runnerQueue.filter((l) => !completed.includes(l.id)).length}
+          remaining={remainingCount}
           onCall={(id) => persist(recordCall(workspaceRef.current, id, new Date()))}
-          onUpdate={(id, patch) => update(id, patch)}
+          onUpdate={(id, patch, deferred) => update(id, patch, deferred)}
           onOutcome={(status, at) => advance(status, at)}
           onSkip={() => { if (!runnerLead) return; setArmed(true); const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(dialerPool, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
           onRestart={() => { saveSession([], []); setActiveId(""); }}
@@ -648,10 +722,15 @@ function downloadVcard(l: Lead) {
   URL.revokeObjectURL(a.href);
 }
 
+const DATE_FORMATTERS = {
+  de: new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }),
+  en: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }),
+};
+
 function formatCallTime(iso: string, locale: "de" | "en") {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
+  return DATE_FORMATTERS[locale].format(date);
 }
 
 function pitchFor(lead: Lead, st: CallState, tr: (s: string, v?: readonly unknown[]) => string) {
@@ -660,7 +739,7 @@ function pitchFor(lead: Lead, st: CallState, tr: (s: string, v?: readonly unknow
   return { pitch: ai?.opener ?? standard, objections: [...(ai?.objections.length ? ai.objections : OBJECTIONS.map((o) => ({ q: tr(o.q), a: tr(o.a) }))), { q: tr(SOURCE_OBJECTION.q), a: tr(SOURCE_OBJECTION.a) }] };
 }
 
-function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>) => void; compact?: boolean }) {
+function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallState; onChange: (p: Partial<CallState>, deferred?: boolean) => void; compact?: boolean }) {
   const { t, locale } = useI18n();
   const [obj, setObj] = useState<number | null>(null);
   const [copyMessage, setCopyMessage] = useState("");
@@ -689,7 +768,7 @@ function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallS
   const preview = safeHttpUrl(st.previewUrl);
   const currentMeeting = jitsiUrl ?? meetUrl;
   const invitation = currentMeeting ? meetingInvitation(lead, currentMeeting, preview) : null;
-  const wa = whatsappUrl(lead.phone, lead.region, invitation ?? walkthroughText(lead, preview, null));
+  const wa = whatsappAppUrl(lead.phone, lead.region, invitation ?? walkthroughText(lead, preview, null));
   return (
     <section className="space-y-4">
       {!compact && <div>
@@ -725,12 +804,12 @@ function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallS
           ))}
         </div>
       </div>}
-      <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
+      <textarea aria-label={t("Notiz")} value={st.note} onChange={(e) => onChange({ note: e.target.value }, true)} placeholder={t("Notiz: Ansprechpartner, Rückrufzeit …")} className="w-full min-h-24 rounded-xl border border-border bg-background p-3 text-sm" />
       <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2" data-testid="walkthrough">
         <div className="text-sm font-semibold">{t("Mitklick-Vorführung")}</div>
         <p className="text-xs text-muted-foreground">{t("Link senden und sagen: „Ich habe Ihnen gerade den Link geschickt – tippen Sie einfach mal drauf.“ Der Kunde scrollt selbst, Sie führen ihn mit der Stimme.")}</p>
         <label className="block text-xs text-muted-foreground space-y-1">{t("Link zum Entwurf (von MrErmin)")}
-          <input type="text" inputMode="url" value={st.previewUrl ?? ""} onChange={(e) => onChange({ previewUrl: e.target.value })} placeholder="https://…" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
+          <input type="text" inputMode="url" value={st.previewUrl ?? ""} onChange={(e) => onChange({ previewUrl: e.target.value }, true)} placeholder="https://…" className="block w-full rounded-md border border-border bg-background px-2 py-2 text-sm text-foreground" /></label>
         <p className="text-xs text-muted-foreground">{t("Erst „Build with MrErmin“ öffnen. Den Link der fertigen Vorschau hier einfügen. Der Kunde öffnet ihn selbst, während Sie erklären.")}</p>
         {st.previewUrl && !preview && <p role="alert" className="text-xs text-destructive">{t("Bitte einen gültigen Link eintragen.")}</p>}
         <div className="space-y-2" data-testid="jitsi-meeting">
@@ -761,7 +840,7 @@ function Script({ lead, st, onChange, compact = false }: { lead: Lead; st: CallS
           </>}
           {meetingMessage && <p role="status" className="text-xs text-muted-foreground">{t(meetingMessage)}</p>}
         </div>
-        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {currentMeeting ? t("Videocall per WhatsApp einladen") : preview ? t("Entwurf per WhatsApp schicken") : t("Vorschau per WhatsApp senden")}</a>}
+        {wa && <a href={wa} className="flex items-center justify-center gap-2 rounded-xl bg-gradient-primary text-primary-foreground py-2.5 text-sm font-medium"><MessageCircle className="size-4" /> {currentMeeting ? t("Videocall per WhatsApp einladen") : preview ? t("Entwurf per WhatsApp schicken") : t("Vorschau per WhatsApp senden")}</a>}
         <div className="grid grid-cols-2 gap-2">
           {preview && <a href={preview} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><ExternalLink className="size-4" /> {t("Entwurf öffnen")}</a>}
           {currentMeeting && <a href={currentMeeting} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 rounded-xl border border-border py-2 text-xs font-medium hover:bg-secondary"><Video className="size-4" /> {t("Meeting öffnen")}</a>}
@@ -892,7 +971,7 @@ function SmtpPanel() {
 type DeckProps = {
   armed: boolean; onDisarm: () => void;
   lead: Lead | undefined; st: CallState; remaining: number;
-  onCall: (id: string) => void; onUpdate: (id: string, patch: Partial<CallState>) => void;
+  onCall: (id: string) => void; onUpdate: (id: string, patch: Partial<CallState>, deferred?: boolean) => void;
   onOutcome: (status: CallState["status"], callbackAt?: string) => void;
   onSkip: () => void; onRestart: () => void; onEdit: (lead: Lead) => void; onDelete: (lead: Lead) => void;
 };
@@ -1043,11 +1122,11 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
             </div>
             <p className="text-xs text-muted-foreground">{t("MrErmin baut die Website im Hintergrund; der Entwurfslink gilt 7 Tage. Zwischen zwei Entwürfen müssen 3 Minuten liegen, pro Stunde sind 5 je Internetanschluss möglich.")}</p>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,160px)] gap-2">
-              <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [lead.name])} value={st.customerResponse ?? ""} onChange={(e) => onUpdate(lead.id, { customerResponse: e.target.value })} className="block w-full min-h-16 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
+              <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [lead.name])} value={st.customerResponse ?? ""} onChange={(e) => onUpdate(lead.id, { customerResponse: e.target.value }, true)} className="block w-full min-h-16 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
               <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Rückruftermin")}<input aria-label={t("Rückruftermin für {0}", [lead.name])} type="datetime-local" value={st.callbackAt ?? ""} onChange={(e) => onUpdate(lead.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-xs text-foreground" /></label>
             </div>
             {calls.length > 0 && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("Anrufverlauf")}:</span> {[...calls].reverse().map((ts) => formatCallTime(ts, locale)).join(" · ")}</p>}
-            <CockpitErrorBoundary><Script compact lead={lead} st={st} onChange={(p) => onUpdate(lead.id, p)} /></CockpitErrorBoundary>
+            <CockpitErrorBoundary><Script compact lead={lead} st={st} onChange={(p, d) => onUpdate(lead.id, p, d)} /></CockpitErrorBoundary>
           </div>
         </DrawerContent>
       </Drawer>

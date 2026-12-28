@@ -252,46 +252,67 @@ export const COUNTRIES: Country[] = [
   { code: "CY", dial: "357", name: "Zypern", trunk: "", flag: "🇨🇾" },
 ];
 
+const COUNTRIES_BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]));
+const MAX_CACHE = 5000;
+const normalizeCache = new Map<string, string | null>();
+const displayCache = new Map<string, string>();
+const kindCache = new Map<string, PhoneKind>();
+
+function cached<V>(cache: Map<string, V>, key: string, compute: () => V): V {
+  const hit = cache.get(key);
+  if (hit !== undefined || cache.has(key)) return hit as V;
+  const value = compute();
+  if (cache.size >= MAX_CACHE) cache.clear();
+  cache.set(key, value);
+  return value;
+}
+
 export const findCountry = (code: string | null | undefined) =>
-  COUNTRIES.find((c) => c.code === (code ?? "").toUpperCase());
+  COUNTRIES_BY_CODE.get((code ?? "").toUpperCase());
 
 /** E.164 (+491711234567) oder null, wenn das Land unbekannt ist. */
 export function normalizePhone(phone: string | null | undefined, region: string | null | undefined): string | null {
   if (!phone) return null;
-  let s = phone.trim().replace(/(\+\d{1,3})\s*\(0\)/, "$1").replace(/[^\d+]/g, "");
-  if (!s) return null;
-  if (s.startsWith("+")) return "+" + s.replace(/\D/g, "");
-  if (s.startsWith("00")) return "+" + s.slice(2);
-  const c = findCountry(region);
-  if (!c) return null;
-  // Offizieller Rufnummernplan zuerst (weltweit); die Tabelle bleibt Rückfall für unvollständige Nummern.
-  const parsed = parsePhoneNumberFromString(s, c.code as CountryCode);
-  if (parsed?.isValid()) return parsed.number;
-  if (c.trunk && s.startsWith(c.trunk) && !(c.trunk === "1" && s.length === 10)) {
-    s = s.slice(c.trunk.length);
-  } else if (s.startsWith(c.dial) && s.length > c.dial.length + 7) {
-    return "+" + s;
-  }
-  return "+" + c.dial + s;
+  const key = `${region ?? ""}\0${phone}`;
+  return cached(normalizeCache, key, () => {
+    let s = phone.trim().replace(/(\+\d{1,3})\s*\(0\)/, "$1").replace(/[^\d+]/g, "");
+    if (!s) return null;
+    if (s.startsWith("+")) return "+" + s.replace(/\D/g, "");
+    if (s.startsWith("00")) return "+" + s.slice(2);
+    const c = findCountry(region);
+    if (!c) return null;
+    // Offizieller Rufnummernplan zuerst (weltweit); die Tabelle bleibt Rückfall für unvollständige Nummern.
+    const parsed = parsePhoneNumberFromString(s, c.code as CountryCode);
+    if (parsed?.isValid()) return parsed.number;
+    if (c.trunk && s.startsWith(c.trunk) && !(c.trunk === "1" && s.length === 10)) {
+      s = s.slice(c.trunk.length);
+    } else if (s.startsWith(c.dial) && s.length > c.dial.length + 7) {
+      return "+" + s;
+    }
+    return "+" + c.dial + s;
+  });
 }
 
 /** Internationale Anzeige, nationale Gruppierung bleibt erhalten. */
 export function displayPhone(phone: string | null | undefined, region: string | null | undefined): string {
   if (!phone) return "";
-  const e164 = normalizePhone(phone, region);
-  if (!e164) return phone;
-  const raw = phone.trim().replace(/\s*\(0\)\s*/, " ");
-  if (raw.startsWith("+")) return raw.replace(/\s+/g, " ");
-  if (raw.startsWith("00")) return "+" + raw.slice(2).replace(/\s+/g, " ");
-  const c = findCountry(region);
-  if (!c) return e164;
-  let rest = raw;
-  if (c.trunk && raw.replace(/\D/g, "").startsWith(c.trunk) && e164 !== "+" + raw.replace(/\D/g, "")) {
-    rest = raw.replace(new RegExp("^\\D*" + c.trunk), "");
-  } else if (e164 === "+" + raw.replace(/\D/g, "")) {
-    return e164;
-  }
-  return `+${c.dial} ${rest.replace(/^[\s\-/]+/, "")}`;
+  const key = `${region ?? ""}\0${phone}`;
+  return cached(displayCache, key, () => {
+    const e164 = normalizePhone(phone, region);
+    if (!e164) return phone;
+    const raw = phone.trim().replace(/\s*\(0\)\s*/, " ");
+    if (raw.startsWith("+")) return raw.replace(/\s+/g, " ");
+    if (raw.startsWith("00")) return "+" + raw.slice(2).replace(/\s+/g, " ");
+    const c = findCountry(region);
+    if (!c) return e164;
+    let rest = raw;
+    if (c.trunk && raw.replace(/\D/g, "").startsWith(c.trunk) && e164 !== "+" + raw.replace(/\D/g, "")) {
+      rest = raw.replace(new RegExp("^\\D*" + c.trunk), "");
+    } else if (e164 === "+" + raw.replace(/\D/g, "")) {
+      return e164;
+    }
+    return `+${c.dial} ${rest.replace(/^[\s\-/]+/, "")}`;
+  });
 }
 
 export function whatsappUrl(phone: string | null | undefined, region: string | null | undefined, text?: string): string | null {
@@ -311,10 +332,12 @@ export type PhoneKind = "mobile" | "landline" | "unknown";
 export function phoneKind(phone: string | null | undefined, region: string | null | undefined): PhoneKind {
   const e164 = normalizePhone(phone, region);
   if (!e164) return "unknown";
-  const type = parsePhoneNumberFromString(e164)?.getType();
-  if (type === "MOBILE" || type === "FIXED_LINE_OR_MOBILE") return "mobile";
-  if (type === "FIXED_LINE" || type === "TOLL_FREE" || type === "SHARED_COST" || type === "PREMIUM_RATE" || type === "UAN" || type === "VOIP") return "landline";
-  return "unknown";
+  return cached(kindCache, e164, () => {
+    const type = parsePhoneNumberFromString(e164)?.getType();
+    if (type === "MOBILE" || type === "FIXED_LINE_OR_MOBILE") return "mobile";
+    if (type === "FIXED_LINE" || type === "TOLL_FREE" || type === "SHARED_COST" || type === "PREMIUM_RATE" || type === "UAN" || type === "VOIP") return "landline";
+    return "unknown";
+  });
 }
 
 /** Direkter App-Sprung ohne Browser-Zwischenseite. */

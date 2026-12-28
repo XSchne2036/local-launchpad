@@ -19,17 +19,33 @@ export function callbackUrgency(callbackAt: string | undefined, status: string |
  * (earliest first) directly below the active lead — or to the top when none is active.
  */
 export function orderQueue<T extends { id: string }>(items: T[], activeId: string | undefined, urgencyOf: (item: T) => Urgency | null): T[] {
-  const magnets = items.filter((i) => i.id !== activeId && urgencyOf(i))
-    .sort((a, b) => (urgencyOf(a)?.minutes ?? 0) - (urgencyOf(b)?.minutes ?? 0));
-  const rest = items.filter((i) => !magnets.includes(i));
+  const magnets: { item: T; minutes: number }[] = [];
+  const magnetIds = new Set<string>();
+  for (const item of items) {
+    if (item.id === activeId) continue;
+    const u = urgencyOf(item);
+    if (u) {
+      magnets.push({ item, minutes: u.minutes });
+      magnetIds.add(item.id);
+    }
+  }
+  if (magnets.length === 0) return items;
+  magnets.sort((a, b) => a.minutes - b.minutes);
+  const orderedMagnets = magnets.map((m) => m.item);
+  const rest = items.filter((i) => !magnetIds.has(i.id));
   const at = rest.findIndex((i) => i.id === activeId);
-  return at === -1 ? [...magnets, ...rest] : [...rest.slice(0, at + 1), ...magnets, ...rest.slice(at + 1)];
+  return at === -1 ? [...orderedMagnets, ...rest] : [...rest.slice(0, at + 1), ...orderedMagnets, ...rest.slice(at + 1)];
 }
 
 /** Chronological callback order for the "Termine" filter: earliest (overdue) first, leads without a valid time last. */
 export function sortByCallback<T extends { id: string }>(items: T[], callbackOf: (item: T) => string | undefined): T[] {
-  const time = (i: T) => { const t = new Date(callbackOf(i) ?? "").getTime(); return Number.isNaN(t) ? Infinity : t; };
-  return [...items].sort((a, b) => time(a) - time(b));
+  const keyed = items.map((item) => {
+    const raw = callbackOf(item);
+    const t = raw ? new Date(raw).getTime() : NaN;
+    return { item, t: Number.isNaN(t) ? Infinity : t };
+  });
+  keyed.sort((a, b) => a.t - b.t);
+  return keyed.map((k) => k.item);
 }
 
 export type Snooze = "hour" | "tomorrow" | "twoDays" | "week";

@@ -34,4 +34,19 @@ describe("callback sorting and snooze", () => {
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain('"A ""B""";"+49";"DE";"X";"";"";"keine";"callback";"";"1";"2026-12-10 14:00"');
   });
+  it("keeps 1,000 leads with 500 due callbacks ordered correctly without quadratic slowdown", () => {
+    const items = Array.from({ length: 1000 }, (_, i) => ({ id: `l-${i}` }));
+    const due = new Map<string, number>();
+    for (let i = 0; i < 500; i++) due.set(`l-${i * 2}`, 50 - (i % 60));
+    const start = performance.now();
+    const ordered = orderQueue(items, "l-1", (item) => {
+      const m = due.get(item.id);
+      return m !== undefined ? { level: m <= 10 ? "due" : "soon", minutes: m } : null;
+    });
+    const elapsed = performance.now() - start;
+    expect(ordered).toHaveLength(1000);
+    expect(ordered[0]?.id).toBe("l-1");
+    expect(due.get(ordered[1]!.id)).toBe(-9);
+    expect(elapsed).toBeLessThan(100);
+  });
 });
