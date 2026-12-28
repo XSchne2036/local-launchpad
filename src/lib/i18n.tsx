@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { getSafeLocalStorage } from "./safe-local-storage";
 import translations from "./translations.json";
@@ -11,29 +11,40 @@ export function resolveLocale(saved: string | null): Locale {
 }
 const entries = Object.entries(translations);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function matchTemplate(template: string, text: string) {
+const exactEntries = new Map<string, readonly [string, string]>();
+for (const entry of entries) {
+  if (!exactEntries.has(entry[0])) exactEntries.set(entry[0], entry);
+  if (!exactEntries.has(entry[1])) exactEntries.set(entry[1], entry);
+}
+type CompiledTemplate = { regex: RegExp; indices: number[] };
+function compileTemplate(template: string): CompiledTemplate {
   const parts = template.split(/(\{\d+\})/);
   const indices: number[] = [];
   const pattern = parts.map((part) => {
     if (/^\{\d+\}$/.test(part)) { indices.push(Number(part.slice(1, -1))); return "([\\s\\S]*?)"; }
     return escape(part);
   }).join("");
-  const match = new RegExp(`^${pattern}$`).exec(text);
+  return { regex: new RegExp(`^${pattern}$`), indices };
+}
+function matchCompiled(compiled: CompiledTemplate, text: string) {
+  const match = compiled.regex.exec(text);
   if (!match) return null;
   const values: string[] = [];
-  indices.forEach((index, i) => { values[index] = match[i + 1] ?? ""; });
+  compiled.indices.forEach((index, i) => { values[index] = match[i + 1] ?? ""; });
   return values;
 }
+const templateEntries = entries
+  .filter(([de]) => de.includes("{0}"))
+  .map(([de, en]) => ({ de, deCompiled: compileTemplate(de), enCompiled: compileTemplate(en) }));
 export function translate(locale: Locale, text: string, values?: readonly unknown[]): string {
-  const entry = entries.find(([de, en]) => de === text || en === text);
+  const entry = exactEntries.get(text);
   if (entry) {
     const template = locale === "de" ? entry[0] : entry[1];
     return template.replace(/\{(\d+)\}/g, (token, index: string) => values ? String(values[Number(index)] ?? "") : token);
   }
-  for (const [de, en] of entries) {
-    if (!de.includes("{0}")) continue;
-    const found = matchTemplate(de, text) ?? matchTemplate(en, text);
-    if (found) return translate(locale, de, found.map((v) => translate(locale, v)));
+  for (const item of templateEntries) {
+    const found = matchCompiled(item.deCompiled, text) ?? matchCompiled(item.enCompiled, text);
+    if (found) return translate(locale, item.de, found.map((v) => translate(locale, v)));
   }
   return text;
 }
@@ -55,6 +66,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       if (selector && value) document.querySelector(selector)?.setAttribute("content", translate(locale, value));
     }
   }, [locale, pathname, isLoading]);
-  const setLocale = (next: Locale) => { updateLocale(next); getSafeLocalStorage().setItem(LOCALE_KEY, next); };
-  return <LanguageContext.Provider value={{ locale, setLocale, t: (text, values) => translate(locale, text, values) }}>{children}</LanguageContext.Provider>;
+  const setLocale = useCallback((next: Locale) => { updateLocale(next); getSafeLocalStorage().setItem(LOCALE_KEY, next); }, []);
+  const value = useMemo(() => ({ locale, setLocale, t: (text: string, values?: readonly unknown[]) => translate(locale, text, values) }), [locale, setLocale]);
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

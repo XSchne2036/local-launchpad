@@ -17,7 +17,7 @@ describe("Gemeinsame Zähler und Filter", () => {
     expect(matchesLeadFilter({ ...lead, website: "https://example.test" }, undefined, "no_website")).toBe(false);
   });
 });
-import { hasWhatsApp, matchesLeadQuery } from "../lib/lead-filters";
+import { buildLeadSearchEntry, hasWhatsApp, matchesLeadQuery, matchesSearchEntry, parseLeadQuery } from "../lib/lead-filters";
 describe("WhatsApp-Filter", () => {
   it("zeigt Mobilnummern, aber weder Festnetz noch Einträge ohne Nummer", () => {
     const mobile = { ...lead, phone: "+4915112345678" };
@@ -41,5 +41,20 @@ describe("Volltextsuche im Cockpit", () => {
     expect(matchesLeadQuery(item, call, "kastanienallee")).toBe(true);
     expect(matchesLeadQuery(item, call, "münchen")).toBe(false);
     expect(matchesLeadQuery(item, call, "berlin klempner")).toBe(false);
+  });
+  it("durchsucht 2.000 Leads über alle Länder mit vorbereitetem Index unter 50 ms", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => ({
+      ...lead,
+      id: `l-${i}`,
+      name: i === 1777 ? "Spezialdach Müller" : `Betrieb ${i}`,
+      region: i % 2 === 0 ? "DE" : "US",
+      phone: i === 1777 ? "+49 171 9988776" : `+4930${String(100000 + i)}`,
+    }));
+    const index = many.map((l) => buildLeadSearchEntry(l, undefined));
+    const start = performance.now();
+    const parsed = parseLeadQuery("1719988776");
+    const hits = index.filter((entry) => matchesSearchEntry(entry, parsed));
+    expect(hits.length).toBe(1);
+    expect(performance.now() - start).toBeLessThan(50);
   });
 });

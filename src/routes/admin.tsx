@@ -16,7 +16,7 @@ import { syncWorkspaceFile } from "@/lib/workspace.functions";
 import { useSearchCooldown } from "@/lib/use-search-cooldown";
 import { getSafeLocalStorage } from "@/lib/safe-local-storage";
 import { loadAutodial, saveAutodial } from "@/lib/autodial";
-import { hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, matchesLeadQuery, type LeadFilter } from "@/lib/lead-filters";
+import { buildLeadSearchEntry, hasCallLink, hasNoWebsite, hasWhatsApp, matchesLeadFilter, matchesSearchEntry, parseLeadQuery, type LeadFilter, type LeadSearchEntry } from "@/lib/lead-filters";
 import { loadLicense, proLeads, type License } from "@/lib/license";
 import { ProPanel } from "@/components/pro-panel";
 import { ProLicense } from "@/components/pro-license";
@@ -121,7 +121,7 @@ function CallCenter() {
   useEffect(() => { setSearchDraft(q); }, [q]);
   useEffect(() => {
     if (searchDraft === q) return;
-    const id = setTimeout(() => setQ(searchDraft), 250);
+    const id = setTimeout(() => setQ(searchDraft), 400);
     return () => clearTimeout(id);
   }, [searchDraft, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const [searchFocus, setSearchFocus] = useState<string | null>(null);
@@ -368,12 +368,28 @@ function CallCenter() {
     }
   };
 
-  const urgencyOf = useCallback((l: Lead): Urgency | null => callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now), [state, now]);
-  const filtered = useMemo(() => leads.filter((l) => {
-    return (country === "all" || l.region === country)
+  const urgencyById = useMemo(() => {
+    const map = new Map<string, Urgency>();
+    for (const l of leads) {
+      const u = callbackUrgency(state[l.id]?.callbackAt, state[l.id]?.status, now);
+      if (u) map.set(l.id, u);
+    }
+    return map;
+  }, [leads, state, now]);
+  const urgencyOf = useCallback((l: Lead): Urgency | null => urgencyById.get(l.id) ?? null, [urgencyById]);
+  const searchIndex = useMemo(() => {
+    const map = new Map<string, LeadSearchEntry>();
+    for (const l of leads) map.set(l.id, buildLeadSearchEntry(l, state[l.id]));
+    return map;
+  }, [leads, state]);
+  const filtered = useMemo(() => {
+    const parsed = parseLeadQuery(deferredQ);
+    return leads.filter((l) =>
+      (country === "all" || l.region === country)
       && matchesLeadFilter(l, state[l.id], statusFilter)
-      && matchesLeadQuery(l, state[l.id], deferredQ);
-  }), [leads, state, country, statusFilter, deferredQ]);
+      && (!parsed || matchesSearchEntry(searchIndex.get(l.id), parsed))
+    );
+  }, [leads, state, country, statusFilter, deferredQ, searchIndex]);
   const visible = useMemo(() => {
     if (view !== "list") return [];
     return statusFilter === "callbacks" ? sortByCallback(filtered, (l) => state[l.id]?.callbackAt) : orderQueue(filtered, activeId, urgencyOf);
@@ -465,6 +481,13 @@ function CallCenter() {
     return { counts: list, countryCounts: byCountry, sampleCount: samples };
   }, [leads, state]);
   const callsToday = useMemo(() => callsOnDay(state, now), [state, now]);
+  const searchCountryOptions = useMemo(() =>
+    COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>),
+  [t]);
+  const filterCountryOptions = useMemo(() =>
+    COUNTRIES.filter((c) => countryCounts.has(c.code) || c.code === country)
+      .map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} ({countryCounts.get(c.code) ?? 0})</option>),
+  [countryCounts, country, t]);
   const formatTime = useCallback((iso: string) => formatCallTime(iso, locale), [locale]);
   const handleRowCall = useCallback((id: string) => { setActiveId(id); persist(recordCall(workspaceRef.current, id, new Date())); }, [persist]);
   const handleToggleEdit = useCallback((lead: Lead) => setEditing((prev) => prev?.id === lead.id ? null : lead), []);
@@ -551,7 +574,7 @@ function CallCenter() {
           <div className="flex flex-wrap gap-2 items-center">
             <input ref={searchInput} aria-label={t("Suchbegriff")} value={sq} onChange={(e) => setSq(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && void runScraper()} placeholder={t("z. B. Friseur in Berlin Mitte")} className="flex-1 min-w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm" />
             <select aria-label={t("Suchland")} value={sRegion} onChange={(e) => setSRegion(e.target.value)} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} (+{c.dial})</option>)}
+              {searchCountryOptions}
             </select>
             <label className="text-sm flex items-center gap-1">{t("Seiten")}<input aria-label={t("Seiten")} type="number" min={1} max={5} value={pages} onChange={(e) => setPages(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} className="w-14 rounded-lg border border-border bg-background px-2 py-2" /></label>
             <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={noWeb} onChange={(e) => setNoWeb(e.target.checked)} /> {t("nur ohne Website")}</label>
@@ -592,7 +615,7 @@ function CallCenter() {
           <div className={view === "dialer" ? "grid grid-cols-2 gap-2" : "contents"}>
           <select aria-label={t("Land")} value={country} onChange={(e) => setCountry(e.target.value)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
             <option value="all">{t("Alle Länder")} ({leads.length})</option>
-            {COUNTRIES.filter((c) => countryCounts.has(c.code) || c.code === country).map((c) => <option key={c.code} value={c.code}>{c.flag} {t(c.name)} ({countryCounts.get(c.code) ?? 0})</option>)}
+            {filterCountryOptions}
           </select>
           {view === "dialer" && <select aria-label={t("Filter")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as LeadFilter)} className="min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm">
             {counts.map((c) => <option key={c.id} value={c.id}>{t(c.label)} ({c.n})</option>)}

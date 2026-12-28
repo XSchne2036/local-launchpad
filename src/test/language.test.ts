@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOCALE, resolveLocale, LOCALE_KEY } from "../lib/i18n";
+import { DEFAULT_LOCALE, resolveLocale, LOCALE_KEY, translate } from "../lib/i18n";
 import { createSafeLocalStorage } from "../lib/safe-local-storage";
 
 describe("language preference", () => {
@@ -19,5 +19,12 @@ describe("language preference", () => {
     storage.setItem(LOCALE_KEY, "de");
     expect(resolveLocale(storage.getItem(LOCALE_KEY))).toBe("de");
     expect(storage.isPersistent()).toBe(false);
+  });
+  it("translates exact keys and parameterized templates in both directions", () => {
+    expect(translate("en", "Deutschland")).toBe("Germany");
+    expect(translate("de", "Germany")).toBe("Deutschland");
+    expect(translate("en", "{0} Treffer", [12])).toBe("12 matches");
+    expect(translate("en", "12 Treffer")).toBe("12 matches");
+    expect(translate("de", "12 matches")).toBe("12 Treffer");
   });
 });

@@ -253,7 +253,7 @@ export const COUNTRIES: Country[] = [
 ];
 
 const COUNTRIES_BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]));
-const MAX_CACHE = 5000;
+const MAX_CACHE = 20000;
 const normalizeCache = new Map<string, string | null>();
 const displayCache = new Map<string, string>();
 const kindCache = new Map<string, PhoneKind>();
@@ -262,7 +262,10 @@ function cached<V>(cache: Map<string, V>, key: string, compute: () => V): V {
   const hit = cache.get(key);
   if (hit !== undefined || cache.has(key)) return hit as V;
   const value = compute();
-  if (cache.size >= MAX_CACHE) cache.clear();
+  if (cache.size >= MAX_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(key, value);
   return value;
 }

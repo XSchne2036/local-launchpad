@@ -16,22 +16,55 @@ export function matchesLeadFilter(lead: Lead, call: CallState | undefined, filte
   return (call?.status ?? "new") === filter;
 }
 
+export type ParsedLeadQuery = {
+  tokens: readonly { text: string; digits: string | null }[];
+};
+
+export type LeadSearchEntry = {
+  hay: string;
+  phone: string | null;
+  region: string;
+  phoneDigits: string | null;
+};
+
+export function parseLeadQuery(query: string): ParsedLeadQuery | null {
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) return null;
+  const tokens = trimmed.split(/\s+/).map((text) => {
+    const digits = text.replace(/\D/g, "");
+    return { text, digits: digits.length >= 3 ? digits : null };
+  });
+  return { tokens };
+}
+
+export function buildLeadSearchEntry(lead: Lead, call: CallState | undefined): LeadSearchEntry {
+  return {
+    hay: `${lead.name} ${lead.city} ${lead.category} ${lead.address} ${lead.phone ?? ""} ${lead.email ?? ""} ${lead.website ?? ""} ${call?.note ?? ""} ${call?.customerResponse ?? ""} ${call?.callbackAt ?? ""}`.toLowerCase(),
+    phone: lead.phone ?? null,
+    region: lead.region,
+    phoneDigits: null,
+  };
+}
+
+export function matchesSearchEntry(entry: LeadSearchEntry | undefined, parsed: ParsedLeadQuery | null): boolean {
+  if (!parsed) return true;
+  if (!entry) return false;
+  for (const token of parsed.tokens) {
+    if (entry.hay.includes(token.text)) continue;
+    if (!token.digits || !entry.phone) return false;
+    if (entry.phoneDigits === null) {
+      const rawDigits = entry.phone.replace(/\D/g, "");
+      const e164Digits = (normalizePhone(entry.phone, entry.region) ?? "").replace(/\D/g, "");
+      entry.phoneDigits = `${rawDigits} ${e164Digits}`;
+    }
+    if (!entry.phoneDigits.includes(token.digits)) return false;
+  }
+  return true;
+}
+
 /** Durchsucht Firmenname, Stadt, Branche, Adresse, Telefon (auch ohne Leerzeichen), E-Mail, Website, Notiz, Kundenantwort und Rückruftermin. */
 export function matchesLeadQuery(lead: Lead, call: CallState | undefined, query: string): boolean {
-  const trimmed = query.trim().toLowerCase();
-  if (!trimmed) return true;
-  const tokens = trimmed.split(/\s+/);
-  const hay = `${lead.name} ${lead.city} ${lead.category} ${lead.address} ${lead.phone ?? ""} ${lead.email ?? ""} ${lead.website ?? ""} ${call?.note ?? ""} ${call?.customerResponse ?? ""} ${call?.callbackAt ?? ""}`.toLowerCase();
-  let phoneDigits: string | null = null;
-  return tokens.every((token) => {
-    if (hay.includes(token)) return true;
-    const digits = token.replace(/\D/g, "");
-    if (digits.length < 3 || !lead.phone) return false;
-    if (phoneDigits === null) {
-      const rawDigits = lead.phone.replace(/\D/g, "");
-      const e164Digits = (normalizePhone(lead.phone, lead.region) ?? "").replace(/\D/g, "");
-      phoneDigits = `${rawDigits} ${e164Digits}`;
-    }
-    return phoneDigits.includes(digits);
-  });
+  const parsed = parseLeadQuery(query);
+  if (!parsed) return true;
+  return matchesSearchEntry(buildLeadSearchEntry(lead, call), parsed);
 }
