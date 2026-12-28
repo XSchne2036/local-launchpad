@@ -77,9 +77,19 @@ export function mrerminPrompt(l: Lead, _locale?: "en" | "de"): string {
 }
 
 // Link-API von mrermin.de: name + prompt starten die KI-Generierung automatisch.
-export function mrerminBuildUrl(l: Lead, locale: "en" | "de" = "en"): string {
-  const p = new URLSearchParams({ name: l.name, prompt: mrerminPrompt(l, locale), typ: "business" });
-  if (l.city) p.set("ort", l.city);
+// Grenzen der Schnittstelle: name/ort 120 Zeichen, prompt 4000 Zeichen; ref ist der Empfehlungscode des Betreibers.
+export const MRERMIN_LIMITS = { name: 120, place: 120, prompt: 4000 } as const;
+export function mrerminRef(value: unknown): string {
+  const ref = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return /^[a-z0-9][a-z0-9-]{0,79}$/.test(ref) ? ref : "";
+}
+const cut = (text: string, max: number) => Array.from(text.trim()).slice(0, max).join("").trim();
+export function mrerminBuildUrl(l: Lead, locale: "en" | "de" = "en", ref: unknown = import.meta.env["VITE_MRERMIN_REF"]): string {
+  const p = new URLSearchParams({ name: cut(l.name, MRERMIN_LIMITS.name), prompt: cut(mrerminPrompt(l, locale), MRERMIN_LIMITS.prompt), typ: "business" });
+  const place = cut(l.city ?? "", MRERMIN_LIMITS.place);
+  if (place) p.set("ort", place);
+  const code = mrerminRef(ref);
+  if (code) p.set("ref", code);
   return `${MRERMIN_URL}/entwurf?${p.toString()}`;
 }
 

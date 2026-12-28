@@ -7,6 +7,18 @@ describe("mrerminBuildUrl", () => {
     expect(u.searchParams.get("name")).toBe("Pizzeria Köln");
     expect(u.searchParams.get("prompt")).toContain("Pizzeria in Köln");
     expect(u.searchParams.get("ort")).toBe("Köln");
+    expect(u.searchParams.has("ref")).toBe(false);
+  });
+  const lead = { id: "1", name: "Pizzeria Köln", category: "Pizzeria", city: "Köln", address: "Hauptstr 1", phone: "0221 123", region: "DE" };
+  it("keeps name, place and prompt inside the mrermin.de limits", () => {
+    const u = new URL(mrerminBuildUrl({ ...lead, name: "N".repeat(300), city: "C".repeat(300), address: "A".repeat(5000) }, "de"));
+    expect(u.searchParams.get("name")).toHaveLength(120);
+    expect(u.searchParams.get("ort")).toHaveLength(120);
+    expect(u.searchParams.get("prompt")).toHaveLength(4000);
+  });
+  it("passes a valid referral code as ref and drops an invalid one", () => {
+    expect(new URL(mrerminBuildUrl(lead, "de", " A1B2C3D4E5 ")).searchParams.get("ref")).toBe("a1b2c3d4e5");
+    expect(new URL(mrerminBuildUrl(lead, "de", "kein code!")).searchParams.has("ref")).toBe(false);
   });
 });
 describe("website language follows the lead's country", () => {

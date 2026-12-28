@@ -1036,6 +1036,7 @@ function DialerDeck({ armed, onDisarm, lead, st, remaining, onCall, onUpdate, on
               <Button size="sm" variant="outline" onClick={() => onEdit(lead)}><Pencil /> {t("Ändern")}</Button>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onDelete(lead)}><Trash2 /> {t("Löschen")}</Button>
             </div>
+            <p className="text-xs text-muted-foreground">{t("MrErmin baut die Website im Hintergrund; der Entwurfslink gilt 7 Tage. Zwischen zwei Entwürfen müssen 3 Minuten liegen, pro Stunde sind 5 je Internetanschluss möglich.")}</p>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,160px)] gap-2">
               <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Kundenantwort")}<textarea aria-label={t("Kundenantwort für {0}", [lead.name])} value={st.customerResponse ?? ""} onChange={(e) => onUpdate(lead.id, { customerResponse: e.target.value })} className="block w-full min-h-16 rounded-md border border-border bg-background p-2 text-sm text-foreground" /></label>
               <label className="block min-w-0 text-xs text-muted-foreground space-y-1">{t("Rückruftermin")}<input aria-label={t("Rückruftermin für {0}", [lead.name])} type="datetime-local" value={st.callbackAt ?? ""} onChange={(e) => onUpdate(lead.id, { callbackAt: e.target.value })} className="block w-full min-w-0 rounded-md border border-border bg-background px-2 py-2 text-xs text-foreground" /></label>

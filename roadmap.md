@@ -48,3 +48,6 @@
 - [x] PayPal-API: automatische Freischaltung nach geprüfter Zahlung, wiederholbare Zahlungsprüfung und lokale Lizenzanzeige im Menü; 135 Tests und 8 Browserprüfungen, echte Zahlung noch offen.
 - [x] Kostenloses Ausstellen von Codes über /lizenz beibehalten und erläutern; Ausstellung und Aktivierung im Browser geprüft.
 - [ ] PayPal-Kauf mit echtem Geld prüfen — wartet auf eine vom Betreiber durchgeführte Zahlung; verbundene PayPal-Umgebung ist live.
+
+- [x] MrErmin-Link an die neue Schnittstelle angepasst: Längenbegrenzung, Hinweis auf Wartezeit und Limits, Empfehlungscode vorbereitet.
+- [ ] Empfehlungscode des Betreibers eintragen — wartet auf den Code aus dem MrErmin-Dashboard.
