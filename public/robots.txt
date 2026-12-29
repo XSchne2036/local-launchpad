@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /lizenz
+Disallow: /mrermin
 
-Sitemap: https://webseitenmacher.lovable.app/sitemap.xml
+Sitemap: https://locallift.mrermin.de/sitemap.xml

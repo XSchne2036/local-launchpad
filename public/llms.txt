@@ -1,9 +1,37 @@
 # LocalLift
 
-> LocalLift findet lokale Unternehmen ohne Website auf Google Maps und erstellt automatisch moderne, SEO-optimierte Landingpages mit KI.
+> LocalLift is a privacy-first, offline-first calling cockpit (CRM and power dialer) for cold calling local businesses. Leads, notes and callbacks stay on the user's own device instead of a cloud database. A free local MCP server lets AI agents such as Claude, Codex, LM Studio, Cursor, Windsurf, OpenClaw or Hermes work with the user's own leads.
 
-LocalLift ist eine Automatisierungsplattform für lokale Unternehmen: Lead-Scraping über Google Maps, KI-Generierung branchenspezifischer Webseiten, Mehrsprachigkeit (DE/EN/ID), E-Mail-Outreach und Live-Preview im Admin.
+LocalLift runs in the browser and installs as an offline app (PWA) on laptop and phone. It is available in English and German and is operated by Björn Böttjer, Albbruck, Germany.
+
+## What it does
+
+- Finds local businesses through a Google Places search the user starts, optionally only businesses without a website.
+- Calling cockpit with list, pipeline and swipeable power dialer; phone, WhatsApp and Jitsi video calls for 245 countries, with mobile/landline detection.
+- Callback reminders that move due callbacks to the top, full-text search over leads, phone numbers and notes.
+- Voice debrief after a call: the agent speaks, AI proposes result, note and callback time, saved only after review.
+- Website drafts for a lead through MrErmin (mrermin.de).
+- Encrypted backup and end-to-end encrypted hand-over file from agent to company; no accounts required.
+- Works offline once loaded; search, AI features and email need internet.
+
+## Local MCP server
+
+- Single file, runs with Node.js 18+: https://locallift.mrermin.de/locallift-mcp.mjs
+- Start: `node locallift-mcp.mjs --file /path/to/workspace.json` (stdio transport)
+- Makes no network connection and reads/writes only the user's own LocalLift workspace file (JSON export from the cockpit).
+- LocalLift never hands out leads; every user builds their own data.
+- Tools: workspace_summary, find_leads, get_lead, next_calls, save_call_result, add_leads, check_phone, website_draft_link, open_cockpit.
+- Calls are always placed by the user in the LocalLift cockpit, never by the AI.
+
+## Pricing
+
+- Free: search, list, pipeline, notes, callbacks, backups, MCP server.
+- Pro: power dialer, 29 EUR one-time payment via PayPal.
 
 ## Pages
 
-- [Startseite](/): Übersicht, Funktionsweise, Features, Preise.
+- [Home](https://locallift.mrermin.de/): overview, privacy, features, pricing.
+- [MCP server for AI agents](https://locallift.mrermin.de/mcp-server): setup for Claude, Codex, LM Studio, Cursor, Windsurf and others, tool list, FAQ.
+- [Calling cockpit](https://locallift.mrermin.de/admin): the app itself (not indexed).
+- [Privacy policy](https://locallift.mrermin.de/datenschutz)
+- [Legal notice](https://locallift.mrermin.de/impressum)

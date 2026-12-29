@@ -7,6 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
+    "build:mcp": "bun build src/local-mcp/main.ts --target=node --format=esm --minify --define import.meta.env={} --outfile=public/locallift-mcp.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write ."

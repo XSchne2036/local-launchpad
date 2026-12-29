@@ -32,3 +32,4 @@
 - Backup: secure-backup.ts; agent→company: handover.ts (key in URL hash); WebCrypto on device. Why: no readable transit data.
 - Play: twa.ts → assetlinks.json.
 - MrErmin sign-in: optional PKCE login in mrermin-connect.ts, exchange in `.server.ts` on click, return page `/mrermin`; tokens discarded, only referral code and email kept on the device. Why: per-user referrals without stored access.
+- Local MCP: `src/lib/local-mcp.ts` + `src/local-mcp/main.ts`; after changes run `bun run build:mcp`, commit `public/locallift-mcp.mjs`. File-only, no network, supplies no leads. Why: offline, own data.

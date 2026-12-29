@@ -56,3 +56,8 @@
 - [x] Cockpit mit 1.000 Leads: begrenzte Kartenanzeige, schnellere Rufnummernprüfung und Terminsortierung, verzögertes Speichern beim Tippen.
 - [x] Direkte WhatsApp-App-Links in Liste und Leitfaden statt wa.me-Zwischenseiten.
 - [x] Lokale Volltextsuche in Liste, Pipeline und Power-Dialer einschließlich Telefonnummern und Gesprächsnotizen.
+
+- [x] Lokaler MCP-Server (eine Datei zum Herunterladen) für Claude, Codex, LM Studio & Co. auf der eigenen LocalLift-Datei.
+- [x] Seite „KI-Agenten (MCP)“, llms.txt, robots.txt und Sitemap auf locallift.mrermin.de aktualisiert.
+- [ ] MCP-Server in einem echten KI-Programm (z. B. Claude Desktop oder Codex) ausprobieren — wartet auf Veröffentlichung und den Betreiber.
+- [ ] Eintrag in MCP-Verzeichnissen — wartet auf Entscheidung des Betreibers, wo der Server gelistet werden soll.

@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as LizenzRouteImport } from './routes/lizenz'
+import { Route as McpServerRouteImport } from './routes/mcp-server'
 import { Route as MrerminRouteImport } from './routes/mrermin'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known/assetlinks[.]json'
@@ -43,6 +44,11 @@ const LizenzRoute = LizenzRouteImport.update({
   path: '/lizenz',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpServerRoute = McpServerRouteImport.update({
+  id: '/mcp-server',
+  path: '/mcp-server',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MrerminRoute = MrerminRouteImport.update({
   id: '/mrermin',
   path: '/mrermin',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/lizenz': typeof LizenzRoute
+  '/mcp-server': typeof McpServerRoute
   '/mrermin': typeof MrerminRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/lizenz': typeof LizenzRoute
+  '/mcp-server': typeof McpServerRoute
   '/mrermin': typeof MrerminRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/lizenz': typeof LizenzRoute
+  '/mcp-server': typeof McpServerRoute
   '/mrermin': typeof MrerminRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/lizenz'
+    | '/mcp-server'
     | '/mrermin'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/lizenz'
+    | '/mcp-server'
     | '/mrermin'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/lizenz'
+    | '/mcp-server'
     | '/mrermin'
     | '/sitemap.xml'
     | '/.well-known/assetlinks.json'
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   DatenschutzRoute: typeof DatenschutzRoute
   ImpressumRoute: typeof ImpressumRoute
   LizenzRoute: typeof LizenzRoute
+  McpServerRoute: typeof McpServerRoute
   MrerminRoute: typeof MrerminRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LizenzRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp-server': {
+      id: '/mcp-server'
+      path: '/mcp-server'
+      fullPath: '/mcp-server'
+      preLoaderRoute: typeof McpServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mrermin': {
       id: '/mrermin'
       path: '/mrermin'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   DatenschutzRoute: DatenschutzRoute,
   ImpressumRoute: ImpressumRoute,
   LizenzRoute: LizenzRoute,
+  McpServerRoute: McpServerRoute,
   MrerminRoute: MrerminRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,

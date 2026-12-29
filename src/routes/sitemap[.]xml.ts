@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://webseitenmacher.lovable.app";
+const BASE_URL = "https://locallift.mrermin.de";
 
 interface SitemapEntry {
   path: string;
@@ -15,6 +15,9 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         const entries: SitemapEntry[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
+          { path: "/mcp-server", changefreq: "monthly", priority: "0.8" },
+          { path: "/impressum", changefreq: "yearly", priority: "0.2" },
+          { path: "/datenschutz", changefreq: "yearly", priority: "0.2" },
         ];
 
         const urls = entries.map((e) =>

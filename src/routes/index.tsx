@@ -448,6 +448,7 @@ function Footer() {
           <span>· {t("Betrieben von Björn Böttjer, Albbruck (Deutschland)")}</span>
         </div>
         <div className="flex gap-6">
+          <Link to="/mcp-server" className="hover:text-foreground transition">{t("KI-Agenten (MCP)")}</Link>
           <Link to="/impressum" className="hover:text-foreground transition">{t("Impressum")}</Link>
           <Link to="/datenschutz" className="hover:text-foreground transition">{t("Datenschutz")}</Link>
         </div>
