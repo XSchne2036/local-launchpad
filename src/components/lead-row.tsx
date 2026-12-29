@@ -47,7 +47,7 @@ export const LeadRow = memo(function LeadRow({
   const lastCall = calls.at(-1);
   return (
     <li id={`lead-${l.id}`} data-testid={`lead-${l.id}`}
-      className={`rounded-xl border p-4 transition cursor-pointer ${urgency?.level === "due" ? "border-red-500 border-2 bg-red-500/15" : urgency ? "border-amber-400 border-2 bg-amber-400/15" : isActive ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"} ${isActive && urgency ? "ring-3 ring-primary" : ""}`}
+      className={`scroll-mt-20 rounded-xl border p-4 transition cursor-pointer ${urgency?.level === "due" ? "border-red-500 border-2 bg-red-500/15" : urgency ? "border-amber-400 border-2 bg-amber-400/15" : isActive ? "border-primary bg-primary/5" : "border-border bg-card/40 hover:bg-card"} ${isActive && urgency ? "ring-3 ring-primary" : ""}`}
       onClick={() => onSelect(l.id)}>
       <CockpitErrorBoundary>
         {urgency && <div data-testid={`due-${l.id}`} className={`mb-2 rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide ${urgency.level === "due" ? "bg-red-600 text-white animate-pulse" : "bg-amber-300 text-amber-950"}`}>

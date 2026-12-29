@@ -412,7 +412,7 @@ function CallCenter() {
   }, [view, runnerQueue, activeId, completedSet, deferredQ, country, statusFilter, pro, leads, state, now]);
   const remainingCount = useMemo(() => runnerQueue.filter((l) => !completedSet.has(l.id)).length, [runnerQueue, completedSet]);
   useEffect(() => {
-    if (view === "dialer" && runnerLead && runnerLead.id !== activeId) { setActiveId(runnerLead.id); setSearchFocus(runnerLead.id); }
+    if (view === "dialer" && runnerLead && runnerLead.id !== activeId) setActiveId(runnerLead.id);
   }, [view, runnerLead, activeId]);
   const saveSession = (done: string[], parked: string[]) => {
     setCompleted(done); setSkipped(parked);
@@ -430,7 +430,6 @@ function CallCenter() {
     const next = nextDialerLead(dialerQueue(dialerPool, workspaceRef.current.calls, new Date(), skipped), runnerLead.id, done);
     setActiveId(next ?? "");
     setCallbackOpen(false); setRunnerMessage("");
-    if (next) setSearchFocus(next);
   };
   const startPhase = (filter: LeadFilter) => {
     saveSession([], []); setActiveId(""); setCallbackOpen(false);
@@ -438,13 +437,15 @@ function CallCenter() {
   };
   const snooze = useCallback((id: string, option: Snooze | "done") => update(id, { callbackAt: option === "done" ? "" : snoozeCallback(workspaceRef.current.calls[id]?.callbackAt, option, new Date()) }), [update]);
   useEffect(() => {
-    if (!searchFocus) return;
+    if (!searchFocus || view !== "list") return;
     const idx = visible.findIndex((lead) => lead.id === searchFocus);
     if (idx === -1) return;
     if (idx >= listLimit) { setListLimit(idx + LIST_PAGE_SIZE); return; }
-    document.getElementById(`lead-${searchFocus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById(`lead-${searchFocus}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "instant", block: "start" });
     setSearchFocus(null);
-  }, [searchFocus, visible, listLimit]);
+  }, [searchFocus, visible, listLimit, view]);
   const nextDue = useMemo(() => {
     let best: { l: Lead; u: Urgency } | undefined;
     for (const l of leads) {
@@ -453,6 +454,19 @@ function CallCenter() {
     }
     return best;
   }, [leads, urgencyOf]);
+  const jumpToDue = () => {
+    if (!nextDue) return;
+    const id = nextDue.l.id;
+    const stayInDialer = view === "dialer" && (pro || DEMO_IDS.has(id));
+    setSearchDraft("");
+    saveSession(completed.filter((x) => x !== id), skipped.filter((x) => x !== id));
+    setActiveId(id);
+    setSearchFocus(stayInDialer ? null : id);
+    const nextView = stayInDialer ? "dialer" : undefined;
+    if (search.view !== nextView || search.country || search.filter || search.q) {
+      void navigate({ search: () => (nextView ? { view: nextView } : {}), replace: true, resetScroll: false });
+    }
+  };
 
   const active = useMemo(() => leads.find((l) => l.id === activeId) ?? visible[0], [leads, activeId, visible]);
   const { counts, countryCounts, sampleCount } = useMemo(() => {
@@ -632,7 +646,7 @@ function CallCenter() {
               <h2 className="font-semibold">{t(phase.label)} <span className="text-primary">{phaseLeads.length}</span></h2>
               <Button variant="outline" disabled={!phaseLeads.length || phase.id === "won" || phase.id === "rejected"} onClick={() => startPhase(phase.id)}>{t("Phase im Dialer starten")}</Button>
               <ul className="space-y-2">{shown.map((l) => <li key={l.id}>
-                <button className="w-full text-left rounded-lg border border-border p-3 text-sm" onClick={async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(l.id); setSearchFocus(l.id); }}>
+                <button className="w-full text-left rounded-lg border border-border p-3 text-sm" onClick={async () => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true, resetScroll: false }); setActiveId(l.id); setSearchFocus(l.id); }}>
                   <span className="block font-medium">{l.name}</span>
                   <span className="block text-xs text-muted-foreground">{l.city}{state[l.id]?.callbackAt ? ` · ${formatCallTime(state[l.id]?.callbackAt ?? "", locale)}` : ""}</span>
                 </button>
@@ -644,7 +658,7 @@ function CallCenter() {
         {view !== "pipeline" && <div className="max-w-4xl">
           {nextDue && <div role="status" className={`sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${nextDue.u.level === "due" ? "border-red-500 bg-red-600 text-white" : "border-amber-400 bg-amber-300 text-amber-950"}`}>
             <span className="min-w-0 flex-1">{nextDue.u.minutes <= 0 ? t("🔥 Rückruf jetzt fällig: {0} · {1}", [nextDue.l.name, formatCallTime(state[nextDue.l.id]?.callbackAt ?? "", locale)]) : t("⏰ Nächster Rückruf in {0} Min: {1}", [nextDue.u.minutes, nextDue.l.name])}</span>
-            <Button size="sm" variant="secondary" onClick={async () => { await navigate({ search: (prev) => ({ view: prev.view }), replace: true }); saveSession([], []); setActiveId(nextDue.l.id); setSearchFocus(nextDue.l.id); }}>{t("Zum Termin")}</Button>
+            <Button size="sm" variant="secondary" onClick={jumpToDue}>{t("Zum Termin")}</Button>
             <SnoozeButtons onSnooze={(o) => snooze(nextDue.l.id, o)} />
           </div>}
           {view === "list" && <ul className="space-y-2">
@@ -690,7 +704,7 @@ function CallCenter() {
           onOutcome={(status, at) => advance(status, at)}
           onSkip={() => { if (!runnerLead) return; setArmed(true); const parked = [...skipped, runnerLead.id]; saveSession(completed, parked); setActiveId(nextDialerLead(dialerQueue(dialerPool, state, new Date(), parked), runnerLead.id, completed) ?? runnerLead.id); }}
           onRestart={() => { saveSession([], []); setActiveId(""); }}
-          onEdit={async (lead) => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true }); setActiveId(lead.id); setEditing(lead); setSearchFocus(lead.id); }}
+          onEdit={async (lead) => { await navigate({ search: (prev) => ({ ...prev, view: undefined }), replace: true, resetScroll: false }); setActiveId(lead.id); setEditing(lead); setSearchFocus(lead.id); }}
           onDelete={(lead) => remove(lead)} />}
       </main>
     </div>

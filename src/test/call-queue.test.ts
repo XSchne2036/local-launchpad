@@ -15,6 +15,14 @@ describe("call queue", () => {
     const order = orderQueue(items, "b", (i) => (i.id in due ? { level: "soon", minutes: due[i.id] ?? 0 } : null));
     expect(order.map((i) => i.id)).toEqual(["a", "b", "e", "d", "c"]);
   });
+  it("keeps an active due callback pinned at the top with other due callbacks right below", () => {
+    const due: Record<string, number> = { d: 40, e: -5 };
+    const items = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+    const order = orderQueue(items, "e", (i) => (i.id in due ? { level: "soon", minutes: due[i.id] ?? 0 } : null));
+    expect(order.map((i) => i.id)).toEqual(["e", "d", "a", "b", "c"]);
+    const solo = orderQueue(items, "e", (i) => (i.id === "e" ? { level: "due", minutes: -5 } : null));
+    expect(solo.map((i) => i.id)).toEqual(["e", "a", "b", "c", "d"]);
+  });
 });
 
 import { snoozeCallback, sortByCallback } from "@/lib/call-queue";

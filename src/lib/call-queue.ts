@@ -19,20 +19,25 @@ export function callbackUrgency(callbackAt: string | undefined, status: string |
  * (earliest first) directly below the active lead — or to the top when none is active.
  */
 export function orderQueue<T extends { id: string }>(items: T[], activeId: string | undefined, urgencyOf: (item: T) => Urgency | null): T[] {
+  let activeUrgent: T | undefined;
   const magnets: { item: T; minutes: number }[] = [];
   const magnetIds = new Set<string>();
   for (const item of items) {
-    if (item.id === activeId) continue;
     const u = urgencyOf(item);
-    if (u) {
-      magnets.push({ item, minutes: u.minutes });
+    if (!u) continue;
+    if (item.id === activeId) {
+      activeUrgent = item;
       magnetIds.add(item.id);
+      continue;
     }
+    magnets.push({ item, minutes: u.minutes });
+    magnetIds.add(item.id);
   }
-  if (magnets.length === 0) return items;
+  if (!activeUrgent && magnets.length === 0) return items;
   magnets.sort((a, b) => a.minutes - b.minutes);
   const orderedMagnets = magnets.map((m) => m.item);
   const rest = items.filter((i) => !magnetIds.has(i.id));
+  if (activeUrgent) return [activeUrgent, ...orderedMagnets, ...rest];
   const at = rest.findIndex((i) => i.id === activeId);
   return at === -1 ? [...orderedMagnets, ...rest] : [...rest.slice(0, at + 1), ...orderedMagnets, ...rest.slice(at + 1)];
 }
