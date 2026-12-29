@@ -1,5 +1,20 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bot, Download, ShieldCheck } from "lucide-react";
+import {
+  Bot,
+  CalendarClock,
+  Check,
+  Copy,
+  Download,
+  Globe,
+  LayoutGrid,
+  Mic,
+  PhoneCall,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Wand2,
+} from "lucide-react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Button } from "@/components/ui/button";
 import { t, useI18n } from "@/lib/i18n";
@@ -7,6 +22,15 @@ import { t, useI18n } from "@/lib/i18n";
 const URL = "https://locallift.mrermin.de/mcp-server";
 const TITLE = "MCP-Server für Kaltakquise: LocalLift mit Claude, Codex & LM Studio";
 const DESCRIPTION = "Lokaler MCP-Server für LocalLift: KI-Agenten wie Claude, Codex, LM Studio, Cursor oder Windsurf arbeiten offline mit Ihren eigenen Leads, Notizen und Rückrufen – ohne Cloud-Datenbank.";
+
+const FEATURES: [typeof LayoutGrid, string, string][] = [
+  [LayoutGrid, "Fertiges Callcenter-Cockpit", "Liste, Pipeline und Power-Dialer (Pro) sind sofort einsatzbereit. Ihr KI-Agent öffnet die passende Ansicht, Sie telefonieren selbst."],
+  [PhoneCall, "245 Länder, Handy oder Festnetz", "Rufnummern werden automatisch geprüft und international formatiert. Anruf-, WhatsApp- und Google-Maps-Links sind direkt fertig."],
+  [CalendarClock, "Termin-Magnet ohne Popups", "Fällige Rückrufe rutschen automatisch nach oben. Ihr Agent nennt die Reihenfolge, sodass kein Rückruf untergeht."],
+  [Mic, "Sprach-Debrief & KI-Pitch", "Nach dem Gespräch einsprechen statt tippen: Ergebnis, Notiz und Rückruf werden erst nach Ihrer Prüfung gespeichert."],
+  [Globe, "Website-Entwurf mit einem Klick", "Erzeugt den passenden MrErmin-Link mit Sprache, Ort und Geschäftstyp – ideal für Betriebe ohne Website."],
+  [ShieldCheck, "Echt lokal, ohne Cloud-Zwang", "Kein Konto, keine Cloud-Datenbank, keine Weitergabe von Leads. Sicherungen und Übergabe-Dateien bleiben verschlüsselt auf Ihrem Gerät."],
+];
 
 const TOOLS: [string, string][] = [
   ["workspace_summary", "Überblick: Leads, Ergebnisse je Status, Länder, fällige Rückrufe, Anrufe heute."],
@@ -20,12 +44,29 @@ const TOOLS: [string, string][] = [
   ["open_cockpit", "Das LocalLift-Cockpit im Browser öffnen – Liste, Pipeline oder Power-Dialer."],
 ];
 const FAQ: [string, string][] = [
+  ["Brauche ich ein Installations-Skript?", "Nein. Der Server ist nur eine einzelne Datei ohne weitere Pakete oder Admin-Rechte. Am einfachsten geben Sie Ihrem KI-Agenten die fertige Vorlage von oben – er lädt die Datei, prüft Node.js und trägt den Server direkt ein."],
   ["Braucht der MCP-Server Internet?", "Nein. Er läuft auf Ihrem Rechner, stellt selbst keine Verbindung ins Internet her und liest und schreibt nur Ihre eigene LocalLift-Datei. Internet brauchen Sie einmal zum Herunterladen und immer dann, wenn Sie im Cockpit neue Betriebe über die Google-Suche holen."],
   ["Bekomme ich Leads von LocalLift?", "Nein. LocalLift gibt keine Kundendaten heraus. Sie bauen Ihren eigenen Bestand auf: mit der Suche im Cockpit oder mit Betrieben, die Ihr KI-Agent aus Ihren eigenen Listen hinzufügt."],
   ["Sieht mein KI-Anbieter meine Leads?", "Das hängt von Ihrem KI-Programm ab. Ein lokales Modell in LM Studio oder Ollama verarbeitet alles auf Ihrem Rechner. Ein Cloud-Modell wie Claude oder Codex erhält die Daten, die ein Werkzeug ihm zurückgibt, und verarbeitet sie beim jeweiligen Anbieter."],
   ["Ruft die KI selbst an?", "Nein. Der Agent bereitet vor, sortiert und dokumentiert. Den Anruf starten Sie selbst im Cockpit – per Telefon, WhatsApp oder Videocall."],
   ["Wie kommen die Änderungen ins Cockpit?", "Im Laptop-Betrieb über „Lokal abgleichen“, sonst über „Daten importieren“ mit der Datei, die der Agent bearbeitet hat. Der Import führt zusammen und überschreibt nichts blind: Ein Rückruftermin oder eine Kundenantwort, die im Cockpit schon eingetragen ist, bleibt bestehen."],
   ["Mit welchen Programmen funktioniert das?", "Mit jedem Programm, das lokale MCP-Server über die Standard-Ein-/Ausgabe (stdio) startet: Claude Desktop, Claude Code, Codex, LM Studio, Cursor, Windsurf, OpenClaw, Hermes und andere. Ollama-Modelle nutzen den Server über ein solches Programm."],
+];
+
+const AGENT_PROMPT = `Bitte richte mir den lokalen LocalLift-MCP-Server auf diesem Rechner ein:
+1. Prüfe, ob Node.js Version 18 oder neuer installiert ist (sonst sag mir kurz Bescheid).
+2. Lade https://locallift.mrermin.de/locallift-mcp.mjs in einen Ordner herunter (z. B. ~/locallift-mcp/locallift-mcp.mjs).
+3. Frag mich nach dem Pfad meiner LocalLift-Datei (workspace.json). Falls ich noch keine Sicherung habe, nimm einfach ~/locallift-mcp/workspace.json – der Server legt sie beim ersten Speichern automatisch an.
+4. Trage den Server unter dem Namen "locallift" als lokalen stdio-MCP-Server in deiner Konfiguration ein:
+   node <pfad-zu>/locallift-mcp.mjs --file <pfad-zu>/workspace.json
+5. Teste die Verbindung mit dem Werkzeug workspace_summary und sag mir, wie viele Leads in der Datei sind.`;
+
+const EXAMPLE_PROMPTS: [string, string][] = [
+  ["Rückrufe & Dialer", "Zeig mir meine fälligen Rückrufe und öffne LocalLift im Power-Dialer."],
+  ["Tagesüberblick", "Wie ist der Stand heute? Nenne mir offene Leads, fällige Rückrufe und meine Anrufe von heute."],
+  ["Eigene Liste anlegen", "Füge diese Betriebe aus meiner eigenen Liste hinzu und vermeide Dubletten: [Name, Telefon, Ort, Land]."],
+  ["Nummer prüfen", "Prüfe diese Telefonnummer und sag mir, ob es Handy oder Festnetz ist: +41 79 123 45 67."],
+  ["Website-Entwurf", "Erstelle einen MrErmin-Website-Entwurfslink für diesen Betrieb und fasse meine letzten Notizen dazu zusammen."],
 ];
 
 const JSON_CONFIG = `{
@@ -40,6 +81,8 @@ const CODEX_CONFIG = `[mcp_servers.locallift]
 command = "node"
 args = ["/pfad/zu/locallift-mcp.mjs", "--file", "/pfad/zu/workspace.json"]`;
 const CLAUDE_CODE = `claude mcp add locallift -- node /pfad/zu/locallift-mcp.mjs --file /pfad/zu/workspace.json`;
+const NODE_CHECK = `node -v`;
+const VERIFY_PROMPT = `Nutze das LocalLift-Werkzeug workspace_summary und sag mir, wie viele Leads in meiner Datei sind.`;
 
 export const Route = createFileRoute("/mcp-server")({
   head: () => ({
@@ -70,10 +113,30 @@ export const Route = createFileRoute("/mcp-server")({
   component: Page,
 });
 
-function Code({ label, children }: { label: string; children: string }) {
+function Code({ label, hint, children }: { label: string; hint?: string; children: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(children);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
   return <figure className="min-w-0 space-y-2">
-    <figcaption className="text-sm font-medium text-foreground">{label}</figcaption>
-    <pre className="overflow-x-auto rounded-xl border border-border bg-muted p-4 text-xs leading-relaxed text-foreground"><code>{children}</code></pre>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0">
+        <figcaption className="text-sm font-medium text-foreground">{label}</figcaption>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={copy}>
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        {copied ? t("Kopiert") : t("Kopieren")}
+      </Button>
+    </div>
+    <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted p-4 text-xs leading-relaxed text-foreground"><code>{children}</code></pre>
   </figure>;
 }
 
@@ -87,16 +150,31 @@ function Page() {
         <LanguageSwitch />
       </div>
     </header>
-    <main className="mx-auto max-w-4xl space-y-12 px-5 py-12 text-base leading-relaxed text-muted-foreground sm:py-16">
+    <main className="mx-auto max-w-4xl space-y-14 px-5 py-12 text-base leading-relaxed text-muted-foreground sm:py-16">
       <section className="space-y-5">
         <p className="flex items-center gap-2 text-sm text-primary"><Bot className="size-4 shrink-0" />{t("Für Claude, Codex, LM Studio, Cursor, Windsurf, OpenClaw und Hermes")}</p>
         <h1 className="font-display text-3xl font-bold text-foreground sm:text-5xl">{t("Der lokale MCP-Server für Ihre Kaltakquise")}</h1>
-        <p className="text-lg">{t("Ihr KI-Agent arbeitet mit Ihren eigenen Leads: suchen, Anrufreihenfolge planen, Gesprächsergebnisse und Rückrufe festhalten. Das LocalLift-Cockpit bleibt Ihre Oberfläche zum Telefonieren. Alles läuft auf Ihrem Rechner – ohne Konto und ohne Cloud-Datenbank.")}</p>
+        <p className="text-lg">{t("Sparen Sie sich das eigene CRM: Ihr KI-Agent sucht, plant Rückrufe und dokumentiert Gespräche – und öffnet das fertige LocalLift-Cockpit für jeden Anruf. Alles läuft lokal auf Ihrem Rechner, ohne Konto und ohne Cloud-Datenbank.")}</p>
         <div className="flex flex-wrap gap-3">
           <Button asChild><a href="/locallift-mcp.mjs" download><Download /> {t("MCP-Server herunterladen")}</a></Button>
           <Button variant="outline" asChild><Link to="/admin">{t("Cockpit öffnen")}</Link></Button>
+          <Button variant="ghost" asChild><a href="#setup">{t("Zur Einrichtung")}</a></Button>
         </div>
-        <p className="text-sm">{t("Eine einzelne Datei, kostenlos, benötigt Node.js ab Version 18.")}</p>
+        <p className="text-sm">{t("Eine einzelne Datei, kostenlos, benötigt Node.js ab Version 18. Cockpit, Suche, Pipeline & MCP-Server sind gratis; der Power-Dialer kostet als Pro einmalig 29 €.")}</p>
+      </section>
+
+      <section aria-labelledby="features" className="space-y-5">
+        <div className="space-y-2">
+          <h2 id="features" className={h2 + " flex items-center gap-2"}><Sparkles className="size-6 shrink-0 text-primary" />{t("Warum LocalLift statt Eigenbau?")}</h2>
+          <p>{t("Statt Ihrem KI-Agenten mühsam ein eigenes Dialer-System zu basteln, bekommen Sie die komplette Oberfläche für Anrufe, Rückrufe und Datenschutz sofort fertig dazu.")}</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(([Icon, title, text]) => <div key={title} className="min-w-0 space-y-2 rounded-2xl border border-border bg-card p-5">
+            <Icon className="size-5 text-primary" />
+            <h3 className="font-semibold text-foreground">{t(title)}</h3>
+            <p className="text-sm">{t(text)}</p>
+          </div>)}
+        </div>
       </section>
 
       <section aria-labelledby="privacy" className="space-y-3 rounded-2xl border border-border p-6">
@@ -109,22 +187,74 @@ function Page() {
         </ul>
       </section>
 
-      <section aria-labelledby="setup" className="space-y-5">
-        <h2 id="setup" className={h2}>{t("Einrichtung in drei Schritten")}</h2>
-        <ol className="list-decimal space-y-3 pl-5">
-          <li>{t("Laden Sie die Datei locallift-mcp.mjs herunter und legen Sie sie in einen Ordner Ihrer Wahl.")}</li>
-          <li>{t("Öffnen Sie das Cockpit, suchen Sie Ihre Betriebe und wählen Sie im Menü „Sicherung herunterladen“. Diese Datei ist Ihr Bestand. Im Laptop-Betrieb nutzen Sie stattdessen data.local/workspace.json.")}</li>
-          <li>{t("Tragen Sie den Server in Ihrem KI-Programm ein und ersetzen Sie die beiden Pfade.")}</li>
-        </ol>
-        <Code label={t("Claude Desktop, LM Studio, Cursor, Windsurf (mcpServers)")}>{JSON_CONFIG}</Code>
-        <Code label="Codex (~/.codex/config.toml)">{CODEX_CONFIG}</Code>
-        <Code label="Claude Code">{CLAUDE_CODE}</Code>
-        <p>{t("Andere Programme wie OpenClaw oder Hermes starten denselben Befehl als lokalen MCP-Server (stdio). Ohne --file verwendet der Server data.local/workspace.json im aktuellen Ordner.")}</p>
-        <p>{t("Sagen Sie Ihrem Agenten danach zum Beispiel: „Zeig mir meine fälligen Rückrufe und öffne LocalLift im Power-Dialer.“")}</p>
+      <section aria-labelledby="setup" className="space-y-8">
+        <div className="space-y-2">
+          <h2 id="setup" className={h2}>{t("So richten Sie den MCP-Server ein")}</h2>
+          <p>{t("Es gibt kein kompliziertes Installations-Programm – der Server ist nur eine einzelne Datei (locallift-mcp.mjs). Wählen Sie den Weg, der Ihnen lieber ist:")}</p>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-primary/40 bg-card p-6">
+          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Wand2 className="size-5 shrink-0 text-primary" />{t("Weg 1 (empfohlen): Vom KI-Agenten einrichten lassen")}</h3>
+          <p className="text-sm">{t("Wenn Sie Codex, Claude Code, Cursor, Windsurf oder OpenClaw nutzen, können Sie die Einrichtung komplett abgeben. Kopieren Sie diese Anweisung und fügen Sie sie einfach in Ihren Agenten ein:")}</p>
+          <Code label={t("Fertige Anweisung für Ihren KI-Agenten")}>{t(AGENT_PROMPT)}</Code>
+          <p className="text-sm">{t("Danach müssen Sie nur noch Ihr KI-Programm einmal neu starten – fertig.")}</p>
+        </div>
+
+        <div className="space-y-5 rounded-2xl border border-border p-6">
+          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Terminal className="size-5 shrink-0 text-primary" />{t("Weg 2: Selbst Schritt für Schritt einrichten")}</h3>
+          <ol className="list-decimal space-y-4 pl-5">
+            <li>
+              <strong className="text-foreground">{t("Node.js prüfen (ab Version 18):")}</strong>{" "}
+              {t("Öffnen Sie ein Terminal (oder die Eingabeaufforderung unter Windows) und tippen Sie den Befehl unten ein. Wenn noch kein Node.js vorhanden ist, laden Sie die LTS-Version auf nodejs.org herunter.")}
+              <div className="mt-2"><Code label={t("Versionsprüfung")}>{NODE_CHECK}</Code></div>
+            </li>
+            <li>
+              <strong className="text-foreground">{t("Server-Datei speichern:")}</strong>{" "}
+              {t("Laden Sie locallift-mcp.mjs herunter und legen Sie sie in einen festen Ordner, z. B. C:\\Users\\IhrName\\locallift\\locallift-mcp.mjs (Windows) oder ~/locallift/locallift-mcp.mjs (macOS/Linux).")}
+            </li>
+            <li>
+              <strong className="text-foreground">{t("Eigene Daten-Datei bereitlegen:")}</strong>{" "}
+              {t("Öffnen Sie das Cockpit, suchen Sie Ihre Betriebe und wählen Sie im Menü „Sicherung herunterladen“ (ohne Passwort, damit der lokale Server sie lesen kann). Im Laptop-Betrieb nutzen Sie direkt data.local/workspace.json.")}
+            </li>
+            <li>
+              <strong className="text-foreground">{t("In Ihrem KI-Programm eintragen:")}</strong>{" "}
+              {t("Ersetzen Sie in dem passenden Block unten /pfad/zu/... durch Ihre echten Dateipfade (unter Windows mit doppeltem Backslash \\\\ oder normalem Schrägstrich /).")}
+            </li>
+          </ol>
+          <div className="space-y-5 pt-2">
+            <Code
+              label={t("Claude Desktop, LM Studio, Cursor, Windsurf (mcpServers)")}
+              hint={t("Claude Desktop: Einstellungen → Entwickler → Konfiguration bearbeiten. LM Studio: Program → MCP-JSON bearbeiten. Cursor/Windsurf: MCP-Einstellungen.")}
+            >{JSON_CONFIG}</Code>
+            <Code
+              label="Codex (~/.codex/config.toml)"
+              hint={t("Einfach an die Datei ~/.codex/config.toml anhängen (unter Windows %USERPROFILE%\\.codex\\config.toml).")}
+            >{CODEX_CONFIG}</Code>
+            <Code
+              label="Claude Code"
+              hint={t("Einmalig im Terminal ausführen.")}
+            >{CLAUDE_CODE}</Code>
+          </div>
+          <p className="text-sm">{t("Andere Programme wie OpenClaw oder Hermes starten denselben Befehl als lokalen MCP-Server (stdio). Ohne --file verwendet der Server data.local/workspace.json im aktuellen Ordner.")}</p>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-6">
+          <h3 className="text-lg font-semibold text-foreground">{t("So prüfen Sie, ob es funktioniert")}</h3>
+          <p className="text-sm">{t("Starten Sie Ihr KI-Programm nach dem Eintragen einmal neu und schicken Sie diese Frage:")}</p>
+          <Code label={t("Kurzer Verbindungstest")}>{t(VERIFY_PROMPT)}</Code>
+          <p className="text-sm">{t("Wenn der Agent mit der Anzahl Ihrer Leads antwortet (auch 0 bei einer neuen Datei), ist alles einsatzbereit.")}</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="prompts" className="space-y-5">
+        <h2 id="prompts" className={h2}>{t("Was Sie Ihrem Agenten im Alltag sagen können")}</h2>
+        <div className="grid gap-4">
+          {EXAMPLE_PROMPTS.map(([label, text]) => <Code key={label} label={t(label)}>{t(text)}</Code>)}
+        </div>
       </section>
 
       <section aria-labelledby="tools" className="space-y-5">
-        <h2 id="tools" className={h2}>{t("Was Ihr Agent damit tun kann")}</h2>
+        <h2 id="tools" className={h2}>{t("Alle 9 Werkzeuge im Überblick")}</h2>
         <dl className="grid gap-4 sm:grid-cols-2">
           {TOOLS.map(([name, text]) => <div key={name} className="min-w-0 rounded-xl border border-border p-4">
             <dt className="break-words font-mono text-sm text-foreground">{name}</dt>
