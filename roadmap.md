@@ -61,3 +61,6 @@
 - [x] Seite „KI-Agenten (MCP)“, llms.txt, robots.txt und Sitemap auf locallift.mrermin.de aktualisiert.
 - [ ] MCP-Server in einem echten KI-Programm (z. B. Claude Desktop oder Codex) ausprobieren — wartet auf Veröffentlichung und den Betreiber.
 - [ ] Eintrag in MCP-Verzeichnissen — wartet auf Entscheidung des Betreibers, wo der Server gelistet werden soll.
+
+- [x] LM-Studio-, Cursor- und VS-Code-Einrichtungsbuttons mit eigenen lokalen Dateipfaden.
+- [x] Dokumentierte MCP-Kompatibilität und Grenzen auf MCP-Seite und Startseite bewerben.

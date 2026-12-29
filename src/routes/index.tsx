@@ -57,6 +57,7 @@ function Landing() {
       <LogosStrip />
       <HowItWorks />
       <Features />
+      <AgentCockpit />
       <Compliance />
       <Multilingual />
       <Pricing />
@@ -326,6 +327,22 @@ function Multilingual() {
       </div>
     </section>
   );
+}
+
+function AgentCockpit() {
+  const { t } = useI18n();
+  return <section aria-labelledby="agent-cockpit" className="border-y border-border bg-card/20 px-6 py-24">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <p className="flex items-center gap-2 text-sm text-accent"><Bot className="size-5" />{t("Kostenloser lokaler MCP-Server")}</p>
+      <h2 id="agent-cockpit" className="text-3xl font-bold md:text-5xl">{t("Ihr KI-Agent. Ihr sichtbares Cockpit.")}</h2>
+      <p className="max-w-3xl text-lg text-muted-foreground">{t("9 Werkzeuge statt Eigenbau: eigene Leads durchsuchen, Rückrufe sortieren, Ergebnisse speichern und das Cockpit öffnen. Sie sehen LocalLift im Browser und starten Ihre Anrufe selbst.")}</p>
+      <ul className="flex flex-wrap gap-2" aria-label={t("Programme mit lokaler MCP-Unterstützung")}>
+        {["LM Studio / Bionic", "Claude Desktop", "Claude Code", "Codex", "Cursor", "VS Code / Copilot", "Windsurf", "OpenClaw", "Hermes"].map(name => <li key={name} className="rounded-full border border-border bg-background px-3 py-1.5 text-sm">{name}</li>)}
+      </ul>
+      <p className="text-sm text-muted-foreground">{t("Für Programme mit lokaler MCP-Unterstützung (stdio). Einrichtung und Teststand auf der MCP-Seite. Keine bereitgestellten Leads, kein Konto, keine Cloud-Datenbank. Der Power-Dialer für eigene Leads ist Pro.")}</p>
+      <Button asChild><Link to="/mcp-server">{t("KI-Agent verbinden – Anleitung & Buttons")}<ArrowRight className="size-4" /></Link></Button>
+    </div>
+  </section>;
 }
 
 function Pricing() {

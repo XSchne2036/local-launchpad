@@ -18,6 +18,19 @@ import {
 import { LanguageSwitch } from "@/components/language-switch";
 import { Button } from "@/components/ui/button";
 import { t, useI18n } from "@/lib/i18n";
+import { mcpInstallLinks } from "@/lib/mcp-install-links";
+
+const CLIENTS: [string, string, string][] = [
+  ["LM Studio / Bionic", "Einrichtungsbutton · lokaler MCP-Host ab 0.3.17 (Build 10). Ein Modell mit Werkzeug-Unterstützung wählen.", "https://lmstudio.ai/docs/app/mcp"],
+  ["Cursor", "Einrichtungsbutton · lokale MCP-Server in den MCP-Einstellungen.", "https://cursor.com/fr/docs/mcp/install-links"],
+  ["VS Code / GitHub Copilot", "Einrichtungsbutton · MCP-Werkzeuge im Agent-Modus aktivieren.", "https://code.visualstudio.com/api/extension-guides/ai/mcp"],
+  ["Claude Desktop", "Lokale Konfiguration · kein Web-Connector. Ein Desktop-Erweiterungspaket wird hier noch nicht angeboten.", "https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop"],
+  ["Claude Code", "Einrichtung per Terminal-Befehl · siehe Anleitung unten.", "https://code.claude.com/docs/en/mcp"],
+  ["Codex (CLI / IDE)", "Einrichtung über config.toml · siehe Anleitung unten.", "https://developers.openai.com/learn/docs-mcp"],
+  ["Windsurf / Cascade", "Lokale Konfiguration über die MCP-Einstellungen; danach aktualisieren.", "https://docs.devin.ai/windsurf/plugins/cascade/mcp"],
+  ["OpenClaw", "Lokaler Server unter mcp.servers mit command und args; ältere Setups gegebenenfalls über mcporter.", "https://docs.openclaw.ai/cli/mcp/transports"],
+  ["Hermes Agent", "Lokaler Server unter mcp_servers in ~/.hermes/config.yaml mit command und args.", "https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/mcp.md"],
+];
 
 const URL = "https://locallift.mrermin.de/mcp-server";
 const TITLE = "MCP-Server für Kaltakquise: LocalLift mit Claude, Codex & LM Studio";
@@ -50,7 +63,7 @@ const FAQ: [string, string][] = [
   ["Sieht mein KI-Anbieter meine Leads?", "Das hängt von Ihrem KI-Programm ab. Ein lokales Modell in LM Studio oder Ollama verarbeitet alles auf Ihrem Rechner. Ein Cloud-Modell wie Claude oder Codex erhält die Daten, die ein Werkzeug ihm zurückgibt, und verarbeitet sie beim jeweiligen Anbieter."],
   ["Ruft die KI selbst an?", "Nein. Der Agent bereitet vor, sortiert und dokumentiert. Den Anruf starten Sie selbst im Cockpit – per Telefon, WhatsApp oder Videocall."],
   ["Wie kommen die Änderungen ins Cockpit?", "Im Laptop-Betrieb über „Lokal abgleichen“, sonst über „Daten importieren“ mit der Datei, die der Agent bearbeitet hat. Der Import führt zusammen und überschreibt nichts blind: Ein Rückruftermin oder eine Kundenantwort, die im Cockpit schon eingetragen ist, bleibt bestehen."],
-  ["Mit welchen Programmen funktioniert das?", "Mit jedem Programm, das lokale MCP-Server über die Standard-Ein-/Ausgabe (stdio) startet: Claude Desktop, Claude Code, Codex, LM Studio, Cursor, Windsurf, OpenClaw, Hermes und andere. Ollama-Modelle nutzen den Server über ein solches Programm."],
+  ["Mit welchen Programmen funktioniert das?", "Die aufgeführten Programme dokumentieren lokale MCP-Server (stdio). LocalLift stellt dafür 9 Werkzeuge bereit. Das Protokoll ist automatisiert getestet; echte Verbindungen mit jedem einzelnen Programm sind noch nicht geprüft. Ollama ist ein Modell-Dienst und braucht einen MCP-fähigen Agenten als Vermittler."],
 ];
 
 const AGENT_PROMPT = `Bitte richte mir den lokalen LocalLift-MCP-Server auf diesem Rechner ein:
@@ -152,7 +165,7 @@ function Page() {
     </header>
     <main className="mx-auto max-w-4xl space-y-14 px-5 py-12 text-base leading-relaxed text-muted-foreground sm:py-16">
       <section className="space-y-5">
-        <p className="flex items-center gap-2 text-sm text-primary"><Bot className="size-4 shrink-0" />{t("Für Claude, Codex, LM Studio, Cursor, Windsurf, OpenClaw und Hermes")}</p>
+        <p className="flex items-center gap-2 text-sm text-primary"><Bot className="size-4 shrink-0" />{t("Für LM Studio / Bionic, Claude, Codex, Cursor, VS Code, Windsurf, OpenClaw & Hermes")}</p>
         <h1 className="font-display text-3xl font-bold text-foreground sm:text-5xl">{t("Der lokale MCP-Server für Ihre Kaltakquise")}</h1>
         <p className="text-lg">{t("Sparen Sie sich das eigene CRM: Ihr KI-Agent sucht, plant Rückrufe und dokumentiert Gespräche – und öffnet das fertige LocalLift-Cockpit für jeden Anruf. Alles läuft lokal auf Ihrem Rechner, ohne Konto und ohne Cloud-Datenbank.")}</p>
         <div className="flex flex-wrap gap-3">
@@ -177,6 +190,20 @@ function Page() {
         </div>
       </section>
 
+      <section aria-labelledby="clients" className="space-y-5">
+        <h2 id="clients" className={h2}>{t("Ihr KI-Agent. Ihr sichtbares Cockpit.")}</h2>
+        <p>{t("9 Werkzeuge statt Eigenbau: eigene Leads durchsuchen, Rückrufe sortieren, Ergebnisse speichern und das Cockpit öffnen. Sie sehen LocalLift im Browser und starten Ihre Anrufe selbst.")}</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CLIENTS.map(([name, text, source]) => <article key={name} className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5">
+            <h3 className="font-semibold text-foreground">{name}</h3>
+            <p className="text-sm">{t(text)}</p>
+            <a href={source} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline underline-offset-4">{t("Offizielle MCP-Dokumentation")}: {name}</a>
+          </article>)}
+        </div>
+        <p className="text-sm">{t("Kompatibilität nach dokumentierter stdio-Unterstützung, keine Zertifizierung oder Partnerschaft. Das LocalLift-Protokoll ist automatisiert getestet; Verbindungen in den einzelnen KI-Programmen sind noch nicht durchgängig erprobt.")}</p>
+        <p className="text-sm">{t("Ollama ist kein MCP-Client: Nutzen Sie Ollama-Modelle über einen MCP-fähigen Agenten wie Hermes. Bionic gehört zu LM Studio und bekommt keinen separaten Server. Reine Web-Connectoren können diese lokale Datei nicht starten.")}</p>
+      </section>
+
       <section aria-labelledby="privacy" className="space-y-3 rounded-2xl border border-border p-6">
         <h2 id="privacy" className={h2 + " flex items-center gap-2"}><ShieldCheck className="size-6 shrink-0 text-primary" />{t("Ihre Daten bleiben bei Ihnen")}</h2>
         <ul className="list-disc space-y-2 pl-5">
@@ -192,6 +219,8 @@ function Page() {
           <h2 id="setup" className={h2}>{t("So richten Sie den MCP-Server ein")}</h2>
           <p>{t("Es gibt kein kompliziertes Installations-Programm – der Server ist nur eine einzelne Datei (locallift-mcp.mjs). Wählen Sie den Weg, der Ihnen lieber ist:")}</p>
         </div>
+
+        <InstallButtons />
 
         <div className="space-y-4 rounded-2xl border border-primary/40 bg-card p-6">
           <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Wand2 className="size-5 shrink-0 text-primary" />{t("Weg 1 (empfohlen): Vom KI-Agenten einrichten lassen")}</h3>
@@ -276,5 +305,34 @@ function Page() {
         <Link to="/">LocalLift</Link><Link to="/impressum">{t("Impressum")}</Link><Link to="/datenschutz">{t("Datenschutz")}</Link>
       </nav>
     </footer>
+  </div>;
+}
+
+function InstallButtons() {
+  const { t } = useI18n();
+  const [serverPath, setServerPath] = useState("");
+  const [workspacePath, setWorkspacePath] = useState("");
+  const links = mcpInstallLinks(serverPath, workspacePath);
+  return <div className="space-y-4 rounded-2xl border border-primary/40 bg-card p-6">
+    <h3 className="text-xl font-semibold text-foreground">{t("Per Button in LM Studio, Cursor oder VS Code hinzufügen")}</h3>
+    <p className="text-sm">{t("Zuerst Node.js installieren und die Server-Datei herunterladen. Tragen Sie dann die vollständigen Pfade auf Ihrem Rechner ein. Der Button öffnet Ihr installiertes KI-Programm zur Bestätigung – er lädt keine Datei herunter und installiert kein Node.js.")}</p>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Vollständiger Pfad zur Server-Datei (.mjs)")}
+        <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={serverPath} onChange={e => setServerPath(e.target.value)} placeholder="C:\Users\Alex\locallift-mcp.mjs" autoComplete="off" spellCheck={false} />
+      </label>
+      <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Vollständiger Pfad zu Ihren Daten (.json)")}
+        <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} placeholder="C:\Users\Alex\workspace.json" autoComplete="off" spellCheck={false} />
+      </label>
+    </div>
+    <p className="text-xs">{t("macOS/Linux: /Users/alex/locallift-mcp.mjs bzw. /home/alex/workspace.json. Kein ~ verwenden. Eine neue Daten-Datei wird erst beim ersten Speichern angelegt. Die Pfade bleiben auf dieser Seite; wir senden sie an keinen Webdienst.")}</p>
+    <div className="flex flex-wrap gap-3">
+      {([["lmstudio", "In LM Studio hinzufügen"], ["cursor", "In Cursor hinzufügen"], ["vscode", "In VS Code hinzufügen"]] as const).map(([key, label]) => links
+        ? <Button key={key} asChild variant={key === "lmstudio" ? "default" : "outline"}><a href={links[key]}>{t(label)}</a></Button>
+        : <Button key={key} disabled variant={key === "lmstudio" ? "default" : "outline"}>{t(label)}</Button>)}
+    </div>
+    {!links && <p className="text-sm" role="status">{t("Bitte beide vollständigen Dateipfade eintragen, damit die Buttons freigeschaltet werden.")}</p>}
+    <p className="text-sm">{t("Kein Fenster geöffnet? Prüfen Sie, ob das Programm installiert ist und Ihr Browser das Öffnen erlaubt. Alternativ kopieren Sie die Konfiguration. Für Claude Desktop, Claude Code, Codex, Windsurf, OpenClaw und Hermes haben wir keinen passenden lokalen Einrichtungslink bestätigt; nutzen Sie die Anleitung oder Ihren Agenten.")}</p>
+    {links && <Code label={t("Konfiguration mit Ihren Dateipfaden")}>{links.json}</Code>}
+    <p className="text-xs">{t("Button-Formate laut Hersteller-Dokumentation: ")}<a className="underline" href="https://lmstudio.ai/docs/app/mcp/deeplink" target="_blank" rel="noopener noreferrer">LM Studio</a> · <a className="underline" href="https://cursor.com/fr/docs/mcp/install-links" target="_blank" rel="noopener noreferrer">Cursor</a> · <a className="underline" href="https://code.visualstudio.com/api/extension-guides/ai/mcp" target="_blank" rel="noopener noreferrer">VS Code</a></p>
   </div>;
 }
