@@ -2,7 +2,8 @@
 // stellt keine Netzwerkverbindung her. Gebaut nach public/locallift-mcp.mjs (bun run build:mcp).
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DEFAULT_COCKPIT_URL, ToolError, emptyWorkspace, handleRpc, parseWorkspaceFile, type McpContext } from "../lib/local-mcp";
 import type { Workspace } from "../lib/local-workspace";
@@ -11,7 +12,8 @@ const argument = (name: string) => {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : undefined;
 };
-const file = resolve(argument("--file") ?? process.env["LOCALLIFT_WORKSPACE"] ?? "data.local/workspace.json");
+const defaultWorkspace = () => join(homedir(), ".locallift", "workspace.json");
+const file = resolve(argument("--file") ?? process.env["LOCALLIFT_WORKSPACE"] ?? defaultWorkspace());
 function cockpitUrl(): string {
   const value = argument("--cockpit") ?? process.env["LOCALLIFT_URL"] ?? DEFAULT_COCKPIT_URL;
   try {

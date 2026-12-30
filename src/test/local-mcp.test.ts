@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TOOLS, cockpitLink, emptyWorkspace, handleRpc, newLeadId, parseWorkspaceFile, type McpContext, type RpcEffects } from "../lib/local-mcp";
+import { MCP_BOOTSTRAP } from "../lib/mcp-install-links";
 import { importWorkspaceFile, type Workspace } from "../lib/local-workspace";
 import { syncLocalWorkspace } from "../lib/workspace.server";
 
@@ -183,5 +184,36 @@ describe("downloadable server file", () => {
     const read = await session(missing, [{ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "workspace_summary", arguments: {} } }]);
     expect(read[0].result.structuredContent).toMatchObject({ leads: 0, fileExists: false });
     await expect(readFile(missing, "utf8")).rejects.toThrow();
+  }, 30000);
+  it("starts offline via the one-click bootstrap command and defaults to ~/.locallift/workspace.json", async () => {
+    const fakeHome = await mkdtemp(join(tmpdir(), "ll-home-"));
+    const dir = join(fakeHome, ".locallift");
+    await mkdir(dir, { recursive: true });
+    await copyFile(bundle, join(dir, "locallift-mcp.mjs"));
+    await writeFile(join(dir, "workspace.json"), JSON.stringify(base()));
+    const runBootstrap = (extraArgs: string[]) => new Promise<any[]>((done, fail) => {
+      const child = spawn(process.execPath, ["-e", MCP_BOOTSTRAP, ...extraArgs], {
+        stdio: ["pipe", "pipe", "pipe"],
+        env: { HOME: fakeHome, USERPROFILE: fakeHome, PATH: "" },
+      });
+      let out = "", err = "";
+      child.stdout.on("data", (c) => { out += String(c); });
+      child.stderr.on("data", (c) => { err += String(c); });
+      const messages = [
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "workspace_summary", arguments: {} } },
+      ];
+      for (const m of messages) child.stdin.write(JSON.stringify(m) + "\n");
+      const timer = setTimeout(() => { child.kill(); fail(new Error("timeout: " + out + " err: " + err)); }, 15000);
+      child.stdout.on("data", () => {
+        const lines = out.split("\n").filter(Boolean);
+        if (lines.length >= 2) { clearTimeout(timer); child.stdin.end(); done(lines.map((l) => JSON.parse(l))); }
+      });
+    });
+    const replies = await runBootstrap([]);
+    expect(replies[1].result.structuredContent).toMatchObject({ leads: 4, fileExists: true });
+    const other = join(fakeHome, "custom.json");
+    const customReplies = await runBootstrap(["--", "--file", other]);
+    expect(customReplies[1].result.structuredContent).toMatchObject({ leads: 0, fileExists: false });
   }, 30000);
 });

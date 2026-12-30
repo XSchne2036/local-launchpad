@@ -18,7 +18,7 @@ import {
 import { LanguageSwitch } from "@/components/language-switch";
 import { Button } from "@/components/ui/button";
 import { t, useI18n } from "@/lib/i18n";
-import { mcpInstallLinks } from "@/lib/mcp-install-links";
+import { mcpInstallLinks, mcpQuickInstallLinks } from "@/lib/mcp-install-links";
 
 const CLIENTS: [string, string, string][] = [
   ["LM Studio / Bionic", "Einrichtungsbutton · lokaler MCP-Host ab 0.3.17 (Build 10). Ein Modell mit Werkzeug-Unterstützung wählen.", "https://lmstudio.ai/docs/app/mcp"],
@@ -68,11 +68,10 @@ const FAQ: [string, string][] = [
 
 const AGENT_PROMPT = `Bitte richte mir den lokalen LocalLift-MCP-Server auf diesem Rechner ein:
 1. Prüfe, ob Node.js Version 18 oder neuer installiert ist (sonst sag mir kurz Bescheid).
-2. Lade https://locallift.mrermin.de/locallift-mcp.mjs in einen Ordner herunter (z. B. ~/locallift-mcp/locallift-mcp.mjs).
-3. Frag mich nach dem Pfad meiner LocalLift-Datei (workspace.json). Falls ich noch keine Sicherung habe, nimm einfach ~/locallift-mcp/workspace.json – der Server legt sie beim ersten Speichern automatisch an.
-4. Trage den Server unter dem Namen "locallift" als lokalen stdio-MCP-Server in deiner Konfiguration ein:
-   node <pfad-zu>/locallift-mcp.mjs --file <pfad-zu>/workspace.json
-5. Teste die Verbindung mit dem Werkzeug workspace_summary und sag mir, wie viele Leads in der Datei sind.`;
+2. Lade https://locallift.mrermin.de/locallift-mcp.mjs in ~/.locallift/locallift-mcp.mjs herunter.
+3. Trage den Server unter dem Namen "locallift" als lokalen stdio-MCP-Server in deiner Konfiguration ein (die Daten-Datei ~/.locallift/workspace.json nutzt er automatisch):
+   node ~/.locallift/locallift-mcp.mjs
+4. Teste die Verbindung mit dem Werkzeug workspace_summary und sag mir, wie viele Leads in der Datei sind.`;
 
 const EXAMPLE_PROMPTS: [string, string][] = [
   ["Rückrufe & Dialer", "Zeig mir meine fälligen Rückrufe und öffne LocalLift im Power-Dialer."],
@@ -82,19 +81,20 @@ const EXAMPLE_PROMPTS: [string, string][] = [
   ["Website-Entwurf", "Erstelle einen MrErmin-Website-Entwurfslink für diesen Betrieb und fasse meine letzten Notizen dazu zusammen."],
 ];
 
+const INSTALL_MAC_LINUX = `mkdir -p ~/.locallift && curl -fsSL https://locallift.mrermin.de/locallift-mcp.mjs -o ~/.locallift/locallift-mcp.mjs`;
+const INSTALL_WINDOWS = `New-Item -ItemType Directory -Force "$HOME\\.locallift" | Out-Null; Invoke-WebRequest "https://locallift.mrermin.de/locallift-mcp.mjs" -OutFile "$HOME\\.locallift\\locallift-mcp.mjs"`;
 const JSON_CONFIG = `{
   "mcpServers": {
     "locallift": {
       "command": "node",
-      "args": ["/pfad/zu/locallift-mcp.mjs", "--file", "/pfad/zu/workspace.json"]
+      "args": ["/Users/IhrName/.locallift/locallift-mcp.mjs"]
     }
   }
 }`;
 const CODEX_CONFIG = `[mcp_servers.locallift]
 command = "node"
-args = ["/pfad/zu/locallift-mcp.mjs", "--file", "/pfad/zu/workspace.json"]`;
-const CLAUDE_CODE = `claude mcp add locallift -- node /pfad/zu/locallift-mcp.mjs --file /pfad/zu/workspace.json`;
-const NODE_CHECK = `node -v`;
+args = ["/Users/IhrName/.locallift/locallift-mcp.mjs"]`;
+const CLAUDE_CODE = `claude mcp add locallift -- node "$HOME/.locallift/locallift-mcp.mjs"`;
 const VERIFY_PROMPT = `Nutze das LocalLift-Werkzeug workspace_summary und sag mir, wie viele Leads in meiner Datei sind.`;
 
 export const Route = createFileRoute("/mcp-server")({
@@ -222,49 +222,36 @@ function Page() {
 
         <InstallButtons />
 
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-6">
+          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Terminal className="size-5 shrink-0 text-primary" />{t("Per Konsolenbefehl installieren")}</h3>
+          <p className="text-sm">{t("Einmal im Terminal ausführen – lädt die Server-Datei in den festen Ordner .locallift auf Ihrem Rechner. Danach läuft alles ohne Internet. Voraussetzung ist Node.js ab Version 18.")}</p>
+          <div className="space-y-4">
+            <Code label={t("macOS / Linux (Terminal)")}>{INSTALL_MAC_LINUX}</Code>
+            <Code label={t("Windows (PowerShell)")}>{INSTALL_WINDOWS}</Code>
+            <Code label="Claude Code" hint={t("Direkt danach im Terminal ausführen – trägt LocalLift fertig ein.")}>{CLAUDE_CODE}</Code>
+          </div>
+          <details className="rounded-xl border border-border/80 bg-muted/30 p-4">
+            <summary className="cursor-pointer text-sm font-medium text-foreground">{t("Konfiguration für Claude Desktop, Codex, Windsurf, OpenClaw & Hermes")}</summary>
+            <div className="mt-4 space-y-4">
+              <p className="text-xs">{t("Nach dem Konsolenbefehl oben in Ihrem KI-Programm eintragen (IhrName durch Ihren Benutzernamen ersetzen; unter Windows C:/Users/IhrName/.locallift/locallift-mcp.mjs). Die Daten-Datei ~/.locallift/workspace.json wird automatisch verwendet – eine andere Sicherung können Sie optional mit --file angeben.")}</p>
+              <Code
+                label={t("Claude Desktop, LM Studio, Cursor, Windsurf (mcpServers)")}
+                hint={t("Claude Desktop: Einstellungen → Entwickler → Konfiguration bearbeiten. LM Studio: Program → MCP-JSON bearbeiten. Cursor/Windsurf: MCP-Einstellungen.")}
+              >{JSON_CONFIG}</Code>
+              <Code
+                label="Codex (~/.codex/config.toml)"
+                hint={t("Einfach an die Datei ~/.codex/config.toml anhängen (unter Windows %USERPROFILE%\\.codex\\config.toml).")}
+              >{CODEX_CONFIG}</Code>
+              <p className="text-xs">{t("OpenClaw und Hermes starten denselben Befehl als lokalen MCP-Server (stdio). Eigene Sicherungen holen Sie im Cockpit unter „Sicherung herunterladen“ (ohne Passwort).")}</p>
+            </div>
+          </details>
+        </div>
+
         <div className="space-y-4 rounded-2xl border border-primary/40 bg-card p-6">
-          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Wand2 className="size-5 shrink-0 text-primary" />{t("Weg 1 (empfohlen): Vom KI-Agenten einrichten lassen")}</h3>
+          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Wand2 className="size-5 shrink-0 text-primary" />{t("Oder vom KI-Agenten einrichten lassen")}</h3>
           <p className="text-sm">{t("Wenn Sie Codex, Claude Code, Cursor, Windsurf oder OpenClaw nutzen, können Sie die Einrichtung komplett abgeben. Kopieren Sie diese Anweisung und fügen Sie sie einfach in Ihren Agenten ein:")}</p>
           <Code label={t("Fertige Anweisung für Ihren KI-Agenten")}>{t(AGENT_PROMPT)}</Code>
           <p className="text-sm">{t("Danach müssen Sie nur noch Ihr KI-Programm einmal neu starten – fertig.")}</p>
-        </div>
-
-        <div className="space-y-5 rounded-2xl border border-border p-6">
-          <h3 className="flex items-center gap-2 text-xl font-semibold text-foreground"><Terminal className="size-5 shrink-0 text-primary" />{t("Weg 2: Selbst Schritt für Schritt einrichten")}</h3>
-          <ol className="list-decimal space-y-4 pl-5">
-            <li>
-              <strong className="text-foreground">{t("Node.js prüfen (ab Version 18):")}</strong>{" "}
-              {t("Öffnen Sie ein Terminal (oder die Eingabeaufforderung unter Windows) und tippen Sie den Befehl unten ein. Wenn noch kein Node.js vorhanden ist, laden Sie die LTS-Version auf nodejs.org herunter.")}
-              <div className="mt-2"><Code label={t("Versionsprüfung")}>{NODE_CHECK}</Code></div>
-            </li>
-            <li>
-              <strong className="text-foreground">{t("Server-Datei speichern:")}</strong>{" "}
-              {t("Laden Sie locallift-mcp.mjs herunter und legen Sie sie in einen festen Ordner, z. B. C:\\Users\\IhrName\\locallift\\locallift-mcp.mjs (Windows) oder ~/locallift/locallift-mcp.mjs (macOS/Linux).")}
-            </li>
-            <li>
-              <strong className="text-foreground">{t("Eigene Daten-Datei bereitlegen:")}</strong>{" "}
-              {t("Öffnen Sie das Cockpit, suchen Sie Ihre Betriebe und wählen Sie im Menü „Sicherung herunterladen“ (ohne Passwort, damit der lokale Server sie lesen kann). Im Laptop-Betrieb nutzen Sie direkt data.local/workspace.json.")}
-            </li>
-            <li>
-              <strong className="text-foreground">{t("In Ihrem KI-Programm eintragen:")}</strong>{" "}
-              {t("Ersetzen Sie in dem passenden Block unten /pfad/zu/... durch Ihre echten Dateipfade (unter Windows mit doppeltem Backslash \\\\ oder normalem Schrägstrich /).")}
-            </li>
-          </ol>
-          <div className="space-y-5 pt-2">
-            <Code
-              label={t("Claude Desktop, LM Studio, Cursor, Windsurf (mcpServers)")}
-              hint={t("Claude Desktop: Einstellungen → Entwickler → Konfiguration bearbeiten. LM Studio: Program → MCP-JSON bearbeiten. Cursor/Windsurf: MCP-Einstellungen.")}
-            >{JSON_CONFIG}</Code>
-            <Code
-              label="Codex (~/.codex/config.toml)"
-              hint={t("Einfach an die Datei ~/.codex/config.toml anhängen (unter Windows %USERPROFILE%\\.codex\\config.toml).")}
-            >{CODEX_CONFIG}</Code>
-            <Code
-              label="Claude Code"
-              hint={t("Einmalig im Terminal ausführen.")}
-            >{CLAUDE_CODE}</Code>
-          </div>
-          <p className="text-sm">{t("Andere Programme wie OpenClaw oder Hermes starten denselben Befehl als lokalen MCP-Server (stdio). Ohne --file verwendet der Server data.local/workspace.json im aktuellen Ordner.")}</p>
         </div>
 
         <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-6">
@@ -312,27 +299,34 @@ function InstallButtons() {
   const { t } = useI18n();
   const [serverPath, setServerPath] = useState("");
   const [workspacePath, setWorkspacePath] = useState("");
-  const links = mcpInstallLinks(serverPath, workspacePath);
+  const custom = Boolean(serverPath.trim() || workspacePath.trim());
+  const links = serverPath.trim()
+    ? mcpInstallLinks(serverPath, workspacePath)
+    : mcpQuickInstallLinks(workspacePath);
   return <div className="space-y-4 rounded-2xl border border-primary/40 bg-card p-6">
-    <h3 className="text-xl font-semibold text-foreground">{t("Per Button in LM Studio, Cursor oder VS Code hinzufügen")}</h3>
-    <p className="text-sm">{t("Zuerst Node.js installieren und die Server-Datei herunterladen. Tragen Sie dann die vollständigen Pfade auf Ihrem Rechner ein. Der Button öffnet Ihr installiertes KI-Programm zur Bestätigung – er lädt keine Datei herunter und installiert kein Node.js.")}</p>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Vollständiger Pfad zur Server-Datei (.mjs)")}
-        <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={serverPath} onChange={e => setServerPath(e.target.value)} placeholder="C:\Users\Alex\locallift-mcp.mjs" autoComplete="off" spellCheck={false} />
-      </label>
-      <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Vollständiger Pfad zu Ihren Daten (.json)")}
-        <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} placeholder="C:\Users\Alex\workspace.json" autoComplete="off" spellCheck={false} />
-      </label>
-    </div>
-    <p className="text-xs">{t("macOS/Linux: /Users/alex/locallift-mcp.mjs bzw. /home/alex/workspace.json. Kein ~ verwenden. Eine neue Daten-Datei wird erst beim ersten Speichern angelegt. Die Pfade bleiben auf dieser Seite; wir senden sie an keinen Webdienst.")}</p>
+    <h3 className="text-xl font-semibold text-foreground">{t("Mit einem Klick in LM Studio, Cursor oder VS Code hinzufügen")}</h3>
+    <p className="text-sm">{t("Kein Pfad nötig: Der Button öffnet Ihr installiertes KI-Programm direkt zur Bestätigung. Beim ersten Start lädt der Befehl LocalLift einmalig in Ihren Ordner .locallift herunter – danach läuft alles ohne Internet. Voraussetzung ist Node.js ab Version 18.")}</p>
     <div className="flex flex-wrap gap-3">
       {([["lmstudio", "In LM Studio hinzufügen"], ["cursor", "In Cursor hinzufügen"], ["vscode", "In VS Code hinzufügen"]] as const).map(([key, label]) => links
         ? <Button key={key} asChild variant={key === "lmstudio" ? "default" : "outline"}><a href={links[key]}>{t(label)}</a></Button>
         : <Button key={key} disabled variant={key === "lmstudio" ? "default" : "outline"}>{t(label)}</Button>)}
     </div>
-    {!links && <p className="text-sm" role="status">{t("Bitte beide vollständigen Dateipfade eintragen, damit die Buttons freigeschaltet werden.")}</p>}
-    <p className="text-sm">{t("Kein Fenster geöffnet? Prüfen Sie, ob das Programm installiert ist und Ihr Browser das Öffnen erlaubt. Alternativ kopieren Sie die Konfiguration. Für Claude Desktop, Claude Code, Codex, Windsurf, OpenClaw und Hermes haben wir keinen passenden lokalen Einrichtungslink bestätigt; nutzen Sie die Anleitung oder Ihren Agenten.")}</p>
-    {links && <Code label={t("Konfiguration mit Ihren Dateipfaden")}>{links.json}</Code>}
-    <p className="text-xs">{t("Button-Formate laut Hersteller-Dokumentation: ")}<a className="underline" href="https://lmstudio.ai/docs/app/mcp/deeplink" target="_blank" rel="noopener noreferrer">LM Studio</a> · <a className="underline" href="https://cursor.com/fr/docs/mcp/install-links" target="_blank" rel="noopener noreferrer">Cursor</a> · <a className="underline" href="https://code.visualstudio.com/api/extension-guides/ai/mcp" target="_blank" rel="noopener noreferrer">VS Code</a></p>
+    {!links && <p className="text-sm" role="status">{t("Bitte vollständige Dateipfade (.mjs und .json, ohne ~) eintragen oder die Felder für die automatische Einrichtung leer lassen.")}</p>}
+    <details className="rounded-xl border border-border/80 bg-muted/30 p-4">
+      <summary className="cursor-pointer text-sm font-medium text-foreground">{t("Eigene Datei oder Ordner verwenden (optional)")}</summary>
+      <div className="mt-4 space-y-3">
+        <p className="text-xs">{t("Standardmäßig speichert LocalLift alles in ~/.locallift/workspace.json. Nur wenn Sie eine bestehende Sicherung oder einen eigenen Speicherort nutzen möchten, tragen Sie den vollständigen Pfad ein. Die Angaben bleiben lokal auf dieser Seite.")}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Pfad zu Ihren Daten (.json, optional)")}
+            <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} placeholder="C:\Users\Alex\workspace.json" autoComplete="off" spellCheck={false} />
+          </label>
+          <label className="min-w-0 space-y-2 text-sm font-medium text-foreground">{t("Pfad zu einer bereits geladenen Server-Datei (.mjs, optional)")}
+            <input className="w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs" value={serverPath} onChange={e => setServerPath(e.target.value)} placeholder="C:\Users\Alex\locallift-mcp.mjs" autoComplete="off" spellCheck={false} />
+          </label>
+        </div>
+        {custom && links && <Code label={t("Konfiguration mit Ihren Dateipfaden")}>{links.json}</Code>}
+      </div>
+    </details>
+    <p className="text-xs">{t("Kein Fenster geöffnet? Prüfen Sie, ob das Programm installiert ist und Ihr Browser das Öffnen erlaubt. Button-Formate laut Hersteller-Dokumentation: ")}<a className="underline" href="https://lmstudio.ai/docs/app/mcp/deeplink" target="_blank" rel="noopener noreferrer">LM Studio</a> · <a className="underline" href="https://cursor.com/fr/docs/mcp/install-links" target="_blank" rel="noopener noreferrer">Cursor</a> · <a className="underline" href="https://code.visualstudio.com/api/extension-guides/ai/mcp" target="_blank" rel="noopener noreferrer">VS Code</a></p>
   </div>;
 }

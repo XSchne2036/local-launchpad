@@ -64,3 +64,4 @@
 
 - [x] LM-Studio-, Cursor- und VS-Code-Einrichtungsbuttons mit eigenen lokalen Dateipfaden.
 - [x] Dokumentierte MCP-Kompatibilität und Grenzen auf MCP-Seite und Startseite bewerben.
+- [x] MCP-Einrichtung vereinfacht: sofort klickbare Buttons ohne Pfad-Eingabe (einmal online laden, danach offline) und Ein-Zeiler-Konsolenbefehle.
